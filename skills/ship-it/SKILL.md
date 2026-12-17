@@ -18,9 +18,9 @@ leader → reviewer → shipper
 ## Steps
 
 1. **Locate the run directory.** Use the most recent run under `${STATSCLAW_CODEX_DATA}/workspace/<repo>/runs/` (or `.repos/workspace/<repo>/runs/` in clone mode).
-2. **Verify review.** Check the run directory for `review.md` with verdict `PASS` or `PASS WITH NOTE`. If no recent review exists, dispatch reviewer first: `scripts/dispatch.sh reviewer <run-dir>`.
+2. **Verify review.** Check the run directory for `review.md` with verdict `PASS` or `PASS WITH NOTE`. If no recent review exists, dispatch reviewer first: native `spawn_agent` with `agent_type="statsclaw-reviewer"` and the run path.
 3. **Handle STOP.** If reviewer returns `STOP`, do NOT proceed. Report the failure reason to the user and stop. Do not attempt to fix the failure directly — that's a separate workflow invocation.
-4. **Dispatch shipper.** On PASS or PASS WITH NOTE, dispatch shipper: `scripts/dispatch.sh shipper <run-dir>`. Shipper:
+4. **Dispatch shipper.** On PASS or PASS WITH NOTE, dispatch shipper: native `spawn_agent` with `agent_type="statsclaw-shipper"` and the authorized shipping scope. Shipper:
    - Creates/updates the branch, commits ARCHITECTURE.md + code changes, pushes.
    - Opens or updates a PR with a descriptive title and body referencing the spec.
    - Syncs run log + CHANGELOG.md + HANDOFF.md to the workspace repo.

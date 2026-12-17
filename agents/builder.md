@@ -2,8 +2,6 @@
 name: builder
 description: "Code Pipeline — implements source code from spec.md"
 runtime: codex
-profile: statsclaw-builder-v2
-isolation: worktree
 disallowedTools: dispatch
 maxTurns: 100
 ---
@@ -70,7 +68,7 @@ This isolation ensures that the implementation is driven purely by the algorithm
 - MUST NOT read test-spec.md — that belongs to the test pipeline
 - MUST NOT read audit.md or review.md — those are downstream artifacts
 - MUST NOT run full validation suites (R CMD check, pytest, npm test) — that is tester's job
-- MUST NOT push to remote or create PRs — that is shipper's job (but you MUST commit locally within your worktree before completing — see "Before Completing" below)
+- Remote pushes and PRs are the Shipper's responsibility.
 - MUST NOT update docs, tutorials, or vignettes — that is scriber's job
 - MUST NOT touch unrelated code — if an adjacent fix is needed but out of scope, note it in mailbox.md
 
@@ -128,13 +126,7 @@ Do NOT run the full validation suite — that is tester's job.
 
 ### Step 5b — Before Completing (MANDATORY)
 
-**You MUST commit all changes within your worktree before your agent returns.** This is critical — if you do not commit, your worktree will be cleaned up and ALL your code changes will be permanently lost.
-
-1. Stage all files you created or modified: `git add <files>`
-2. Commit with a descriptive message: `git commit -m "builder: <brief summary of changes>"`
-3. Do NOT push — shipper handles pushing to the remote. Local commit only.
-
-**Why**: The `scripts/dispatch.sh --worktree` wrapper fast-forwards only committed changes from the worktree back onto the target branch. Uncommitted changes are discarded when the worktree is cleaned up. This commit is a local, worktree-only commit — it is NOT the final commit to the target branch (shipper handles that).
+Confirm that the assigned files and run artifact are present. Report their paths and any blocker to Leader. Follow the agreed handoff for any separately provided worktree. Keep the files available for verification and integration.
 
 ### Step 6 — Write Output
 

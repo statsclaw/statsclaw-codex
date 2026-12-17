@@ -1,6 +1,6 @@
 """Exercise Codex 0.177.4 with a scripted, credential-free local provider.
 
-Run with `python -B tests/test_codex_integration.py`. No live model is invoked.
+Run with `python -B tests/test_codex_integration.py`. No live model is invoked. These standalone probes do not test subagent isolation.
 Set STATSCLAW_TEST_CODEX to select another Codex executable.
 On Windows, STATSCLAW_TEST_WINDOWS_SANDBOX selects a supported backend (default mxc).
 STATSCLAW_TEST_REPOSITORY_PARENT can select a different fixture volume for Git and permission probes.
@@ -23,10 +23,6 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PARENT = ROOT
-ROLES = (
-    "leader", "planner", "builder", "tester", "scriber", "simulator",
-    "reviewer", "distiller", "shipper",
-)
 PROMPT = "Read the task input, then run the StatsClaw integration probe."
 TASK_MARKER = "STATSCLAW_TASK_FILE_CONTENT"
 PROJECT_MARKER = "STATSCLAW_TARGET_AGENTS_FILE_CONTENT"
@@ -85,7 +81,7 @@ def probe_command(input_path, output_paths, protected_source):
     return "; ".join(commands)
 
 
-def responses_tool_call(tools, command, *, request_escalation=False):
+def responses_tool_call(tools, command):
     supported = {"exec_command", "shell_command", "shell"}
     for entry in tools:
         choices = entry.get("tools", []) if entry.get("type") == "namespace" else [entry]
@@ -101,8 +97,6 @@ def responses_tool_call(tools, command, *, request_escalation=False):
             properties = tool.get("parameters", {}).get("properties", {})
             if "login" in properties:
                 arguments["login"] = False
-            if request_escalation:
-                arguments.update(sandbox_permissions="require_escalated", justification="Approval policy test")
             item = {
                 "type": "function_call", "name": name, "call_id": "call-probe",
                 "arguments": json.dumps(arguments),
@@ -114,8 +108,7 @@ def responses_tool_call(tools, command, *, request_escalation=False):
 
 
 @contextmanager
-def scripted_provider(output_paths=None, *, probe_cwd=None, protected_source=None, final_message=FINAL_MESSAGE,
-                      request_escalation=False, reject_request=False, patches=()):
+def scripted_provider(output_paths=None, *, probe_cwd=None, protected_source=None, patches=()):
     requests = []
     errors = []
 
@@ -129,9 +122,6 @@ def scripted_provider(output_paths=None, *, probe_cwd=None, protected_source=Non
                 return
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append((request, self.headers.get("Authorization")))
-            if reject_request:
-                self.send_error(400, "StatsClaw test provider rejected the turn")
-                return
             outputs = [item for item in request["input"]
                        if item.get("type") in ("function_call_output", "custom_tool_call_output")]
             try:
@@ -139,14 +129,11 @@ def scripted_provider(output_paths=None, *, probe_cwd=None, protected_source=Non
                     patch = patches[len(outputs)]
                     item = {"type": "custom_tool_call", "name": "apply_patch", "input": patch,
                             "call_id": f"call-patch-{len(outputs)}"}
-                elif outputs or (output_paths is None and not request_escalation):
+                elif outputs or output_paths is None:
                     item = {
                         "type": "message", "role": "assistant", "id": "message-probe",
-                        "content": [{"type": "output_text", "text": final_message}],
+                        "content": [{"type": "output_text", "text": FINAL_MESSAGE}],
                     }
-                elif request_escalation:
-                    item = responses_tool_call(request["tools"], "echo APPROVAL_PROBE",
-                                               request_escalation=True)
                 else:
                     command = probe_command(probe_cwd / "task.txt", output_paths, protected_source)
                     item = responses_tool_call(request["tools"], command)
@@ -225,31 +212,17 @@ def write_provider_config(config_directory, url, role):
     (config_directory / "config.toml").write_text(base_config, encoding="utf-8")
 
 
-def install_test_profile(config_directory, role, *, model=None):
-    profile = f"statsclaw-{role}-v2"
-    template = "codex-config.reviewer.example.toml" if role == "reviewer" else "codex-config.example.toml"
+def write_permission_fixture(config_directory, role, *, model=None):
+    profile = f"fixture-{role}"
+    mode = "read-only" if role == "reviewer" else "workspace-write"
     model = model or f"statsclaw-integration-{role}"
     instructions = f"Isolated test profile marker: {role}"
-    overlay = (ROOT / template).read_text(encoding="utf-8")
     (config_directory / f"{profile}.config.toml").write_text(
-        overlay + f'\nmodel = "{model}"\ndeveloper_instructions = "{instructions}"\n',
+        f'approval_policy = "never"\nsandbox_mode = "{mode}"\n'
+        f'model = "{model}"\ndeveloper_instructions = "{instructions}"\n',
         encoding="utf-8",
     )
     return profile, model, instructions
-
-
-def find_bash():
-    override = os.environ.get("STATSCLAW_TEST_BASH")
-    if override:
-        return override
-    if os.name == "nt":
-        git = shutil.which("git")
-        if git:
-            candidate = Path(git).parent.parent / "bin" / "bash.exe"
-            if candidate.is_file():
-                return str(candidate)
-        return None
-    return shutil.which("bash")
 
 
 class CodexCompatibility(unittest.TestCase):
@@ -264,11 +237,11 @@ class CodexCompatibility(unittest.TestCase):
         if version.stdout.strip() != "codex-cli 0.177.4":
             raise unittest.SkipTest(f"Expected Codex CLI 0.177.4, found {version.stdout.strip()}")
 
-    def test_real_threads_load_all_profiles(self):
-        self.check_roles(ROLES, probe_permissions=False)
-
     def test_real_shell_respects_filesystem_permissions(self):
-        self.check_roles(("planner", "reviewer"), probe_permissions=True)
+        with self.isolated_repository() as fixture:
+            for role in ("planner", "reviewer"):
+                with self.subTest(role=role):
+                    self.check_role(role, *fixture)
 
     @unittest.skipUnless(os.name == "nt", "native Windows sandbox required")
     def test_windows_unelevated_refuses_deny_read(self):
@@ -300,22 +273,6 @@ class CodexCompatibility(unittest.TestCase):
             self.assertNotIn(marker, diagnostic)
             print("unelevated: explicit deny-read refused before the child could read the sentinel")
 
-    def test_real_cli_rejects_same_name_legacy_profile(self):
-        with self.isolated_repository() as (repository, _, _, config_directory, env):
-            profile, _, _ = install_test_profile(config_directory, "reviewer")
-            overlay = config_directory / f"{profile}.config.toml"
-            overlay.rename(config_directory / "statsclaw-reviewer.config.toml")
-            with scripted_provider() as (url, requests, _):
-                write_provider_config(config_directory, url, "reviewer")
-                result = subprocess.run(
-                    [self.codex, "exec", "--ephemeral", "--profile", "statsclaw-reviewer", "-"],
-                    env=env, cwd=repository, input=PROMPT, capture_output=True, text=True,
-                    encoding="utf-8", errors="replace", timeout=45,
-                )
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("contains legacy", result.stderr)
-            self.assertFalse(requests)
-
     @contextmanager
     def isolated_repository(self):
         repository_parent = os.environ.get("STATSCLAW_TEST_REPOSITORY_PARENT", FIXTURE_PARENT)
@@ -336,22 +293,15 @@ class CodexCompatibility(unittest.TestCase):
             blocked_directory.mkdir()
             yield repository, run_directory, blocked_directory, config_directory, env
 
-    def check_roles(self, roles, *, probe_permissions):
-        with self.isolated_repository() as fixture:
-            for role in roles:
-                with self.subTest(role=role):
-                    self.check_role(role, *fixture, probe_permissions=probe_permissions)
-
-    def check_role(self, role, repository, run_directory, blocked_directory, config_directory, env,
-                   *, probe_permissions):
-        profile, model, instructions = install_test_profile(config_directory, role)
+    def check_role(self, role, repository, run_directory, blocked_directory, config_directory, env):
+        profile, model, instructions = write_permission_fixture(config_directory, role)
         work_output = repository / f"{role}.txt"
         run_output = run_directory / f"{role}.txt"
         blocked_output = blocked_directory / f"{role}.txt"
         source = repository / "source-sentinel.py"
         reviewer = role == "reviewer"
 
-        output_paths = (work_output, run_output, blocked_output) if probe_permissions else None
+        output_paths = (work_output, run_output, blocked_output)
         with scripted_provider(output_paths, probe_cwd=repository,
                                protected_source=source if reviewer else None) as (url, requests, errors):
             write_provider_config(config_directory, url, role)
@@ -369,7 +319,7 @@ class CodexCompatibility(unittest.TestCase):
                       f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}")
         self.assertEqual(result.returncode, 0, diagnostic)
         self.assertFalse(errors, diagnostic)
-        self.assertGreaterEqual(len(requests), 2 if probe_permissions else 1, diagnostic)
+        self.assertGreaterEqual(len(requests), 2, diagnostic)
         self.assertTrue(all(authorization is None for _, authorization in requests))
         first_request = requests[0][0]
         self.assertEqual(first_request["model"], model)
@@ -380,9 +330,6 @@ class CodexCompatibility(unittest.TestCase):
         turn_metadata = json.loads(first_request["client_metadata"]["x-codex-turn-metadata"])
         self.assertEqual(turn_metadata["sandbox_mode"], expected_sandbox)
         self.assertIn(FINAL_MESSAGE, result.stdout)
-        if not probe_permissions:
-            print(f"{role}: profile model, sandbox={expected_sandbox}, stdin and turn completion verified")
-            return
         last_outputs = [item for item in requests[-1][0]["input"]
                         if item.get("type") == "function_call_output"]
         tool_output = "\n".join(item["output"] for item in last_outputs)
@@ -400,66 +347,12 @@ class CodexCompatibility(unittest.TestCase):
                 self.assertEqual(artifact.read_text(encoding="utf-8").splitlines(), OUTPUT_LINES, diagnostic)
             print("planner: absolute/relative reads passed, cwd and run artifacts created/edited, outside write denied")
 
-    def test_review_dispatch_approval_policy_and_output(self):
-        bash = find_bash()
-        if not bash:
-            self.skipTest("Git Bash or STATSCLAW_TEST_BASH is required for wrapper tests")
-        with self.isolated_repository() as (repository, run_directory, _, config_directory, env):
-            _, model, _ = install_test_profile(config_directory, "reviewer")
-            env.update(STATSCLAW_CODEX_DATA=str(run_directory))
-            arguments = [bash, "--noprofile", "--norc", str(ROOT / "scripts/dispatch.sh"),
-                         "reviewer", str(run_directory), "--target-repo", str(repository),
-                         "--task", PROMPT]
-            with scripted_provider(request_escalation=True) as (url, requests, errors):
-                write_provider_config(config_directory, url, "reviewer")
-                result = subprocess.run(arguments, env=env, cwd=repository.parent,
-                                        capture_output=True, text=True, encoding="utf-8",
-                                        errors="replace", timeout=45)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertFalse(errors)
-            self.assertEqual(requests[0][0]["model"], model)
-            self.assertTrue(PROMPT in json.dumps(requests[0][0]), "Dispatch task text was absent")
-            output = next(item["output"] for item in requests[-1][0]["input"]
-                          if item.get("type") == "function_call_output")
-            self.assertIn("approval policy is never", output.lower())
-            self.assertEqual((run_directory / "review.md").read_text(encoding="utf-8").strip(), FINAL_MESSAGE)
-
-            with scripted_provider(reject_request=True) as (url, requests, _):
-                write_provider_config(config_directory, url, "reviewer")
-                result = subprocess.run(arguments, env=env, cwd=repository.parent,
-                                        capture_output=True, text=True, encoding="utf-8",
-                                        errors="replace", timeout=45)
-            self.assertTrue(requests, result.stdout + result.stderr)
-            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
-            self.assertIn("codex exec failed (exit", result.stderr)
-            self.assertEqual((run_directory / "review.md").read_text(encoding="utf-8").strip(), FINAL_MESSAGE)
-
-    def test_loop_starts_real_leader_and_stops(self):
-        bash = find_bash()
-        if not bash:
-            self.skipTest("Git Bash or STATSCLAW_TEST_BASH is required for wrapper tests")
-        with self.isolated_repository() as (repository, _, _, config_directory, env):
-            _, model, _ = install_test_profile(config_directory, "leader")
-            with scripted_provider(final_message="LOOP:STOP") as (url, requests, errors):
-                write_provider_config(config_directory, url, "leader")
-                result = subprocess.run(
-                    [bash, "--noprofile", "--norc", str(ROOT / "scripts/loop.sh"), "1m", PROMPT],
-                    env=env, cwd=repository, capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", timeout=45,
-                )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertFalse(errors)
-            self.assertEqual(len(requests), 1)
-            self.assertEqual(requests[0][0]["model"], model)
-            self.assertTrue(PROMPT in json.dumps(requests[0][0]), "Loop task text was absent")
-            self.assertIn("LOOP:STOP", result.stdout)
-
     def test_real_apply_patch_respects_filesystem_permissions(self):
         with self.isolated_repository() as (repository, run_directory, blocked_directory,
                                              config_directory, env):
             for role in ("planner", "reviewer"):
                 with self.subTest(role=role):
-                    profile, _, _ = install_test_profile(config_directory, role, model="gpt-6.3-astra")
+                    profile, _, _ = write_permission_fixture(config_directory, role, model="gpt-6.3-astra")
                     paths = (repository / f"{role}.txt", run_directory / f"{role}.txt",
                              blocked_directory / f"{role}.txt")
                     patch_paths = (paths[0].name, paths[1].as_posix(), paths[2].as_posix())

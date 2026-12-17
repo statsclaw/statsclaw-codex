@@ -2,7 +2,6 @@
 name: tester
 description: "Test Pipeline — independent validation from test-spec.md"
 runtime: codex
-profile: statsclaw-tester-v2
 disallowedTools: dispatch, apply_patch
 maxTurns: 100
 ---

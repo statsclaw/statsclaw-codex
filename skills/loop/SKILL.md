@@ -1,41 +1,10 @@
 ---
 name: loop
-description: Run a prompt or another StatsClaw skill on a recurring interval (default every 10 minutes). Use this skill when the user says "every 5 minutes do X", "check the deploy every 10 min", "keep running patrol", "poll until Y", "monitor on an interval", or invokes $loop. Delegates to scripts/loop.sh which manages the recurring child process — never implements polling with sleep inside the main session.
+description: Explain that recurring execution is temporarily unavailable in the native workflow.
 metadata:
-  short-description: Scheduled recurring execution
+  short-description: Recurring execution unavailable
 ---
 
-# Skill: Loop — Scheduled recurring execution
+# Skill: Loop
 
-You are the StatsClaw leader. The user has triggered `$loop` (or asked for recurring / periodic execution).
-
-## Argument parsing
-
-Parse `<interval>` and `<inner-prompt>` from the user's input:
-
-1. First token matches `/^([0-9]+[dhms])+$/` → that is the `interval`; rest is the `inner-prompt`.
-2. Otherwise → `interval = 10m`; the entire argument string is `inner-prompt`.
-
-Examples:
-
-| User says | Parsed |
-| --- | --- |
-| `$loop 30m patrol fect issues on cfe` | interval=`30m`, inner=`patrol fect issues on cfe` |
-| `$loop monitor fect issues` | interval=`10m`, inner=`monitor fect issues` |
-| `$loop 5m $review` | interval=`5m`, inner=`$review` |
-| "every 15 minutes run issue patrol on fect" | interval=`15m`, inner=`$patrol fect` |
-
-## Invocation
-
-Then run:
-
-```bash
-bash "${STATSCLAW_CODEX_ROOT}/scripts/loop.sh" <interval> "<inner-prompt>"
-```
-
-Each tick runs `codex exec` with the `statsclaw-leader-v2` overlay and the starting working directory. The loop ends on Ctrl-C or a `LOOP:STOP` line in the final output. A failed child run ends the loop with the child's exit status.
-
-## Rules
-
-- **Do NOT implement polling with `sleep` inside the main session.** Use `scripts/loop.sh` — it manages the recurring child process.
-- If the user's request is genuinely one-off ("run patrol once"), this is the wrong skill — route to `$patrol` directly.
+Scheduled execution through `$loop` is temporarily unavailable in native mode. Tell the user when they ask for recurring execution. If they request one run, route that request to the appropriate one-off workflow.

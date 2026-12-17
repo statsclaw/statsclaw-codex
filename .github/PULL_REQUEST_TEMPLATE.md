@@ -16,7 +16,7 @@
 - [ ] Template or brain-entry schema (`templates/`)
 - [ ] Dispatch / wrapper script (`scripts/`) — *Codex distribution only*
 - [ ] Slash command prompt (`prompts/`) — *Codex distribution only*
-- [ ] Installer (`install.sh` / `uninstall.sh` / `codex-config.example.toml`) — *Codex distribution only*
+- [ ] Native launcher and role definitions (`setup.cmd` / `agents/native/`) — *Codex distribution only*
 - [ ] Documentation
 - [ ] Cross-distribution sync (mirroring a change between `statsclaw/statsclaw` and `statsclaw/statsclaw-codex`)
 - [ ] Brain system (knowledge sharing, distiller, privacy scrub)
@@ -29,4 +29,4 @@
 - [ ] I've tested with **Claude Code or Codex CLI** (whichever this repo targets)
 - [ ] Existing functionality is not broken
 - [ ] If this touches a file that is **shared across both distributions** (agents, skills, profiles, templates, brain-entry schemas), I've either opened a paired PR on the other repo or flagged the cross-repo implication so a maintainer can mirror it
-- [ ] If this is a Codex-side port of a Claude Code change, I've re-applied the Codex primitive substitutions (`Agent` → `scripts/dispatch.sh`, `AskUserQuestion` → numbered-options markdown, `Skill` tool → file reference, `${CLAUDE_PLUGIN_ROOT}` → `${STATSCLAW_CODEX_ROOT}`)
+- [ ] If this is a Codex-side port of a Claude Code change, I've re-applied the Codex primitive substitutions (`Agent` → native `spawn_agent`, `AskUserQuestion` → numbered-options markdown, `Skill` tool → file reference, `${CLAUDE_PLUGIN_ROOT}` → `${STATSCLAW_CODEX_ROOT}`)

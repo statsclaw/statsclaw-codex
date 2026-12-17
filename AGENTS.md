@@ -1,6 +1,6 @@
 # StatsClaw-Codex — Agent Teams Framework for OpenAI Codex CLI
 
-**StatsClaw-Codex** is the OpenAI Codex CLI port of [StatsClaw](https://github.com/statsclaw/statsclaw). It implements every capability of the upstream Claude Code plugin — the 9-agent workflow, the three-pipeline (code / test / simulation) isolation model, the brain knowledge system, issue patrol, simulation studies, workspace sync — on top of Codex CLI conventions (`AGENTS.md`, `CODEX_HOME`, role overlays, `codex exec` sub-invocation).
+**StatsClaw-Codex** adapts the nine [StatsClaw](https://github.com/statsclaw/statsclaw) roles and workflow protocol to the native OpenAI Codex CLI.
 
 > Codex CLI reads this file automatically on session start. All protocol skills, agent definitions, profiles, and templates referenced below are loaded on demand.
 
@@ -14,35 +14,25 @@ StatsClaw on Claude Code relies on the `Agent` tool for sub-agent dispatch, `Ask
 
 | StatsClaw-on-Claude | StatsClaw-on-Codex |
 | --- | --- |
-| `Agent` tool (dispatch teammate) | `scripts/dispatch.sh <role> <run_dir> [--worktree]` in legacy mode, or native `spawn_agent` with `agent_type="statsclaw-<role>"` |
-| `isolation: "worktree"` frontmatter | Legacy dispatch creates and merges Git worktrees. Native dispatch uses the execution environment already available to the Leader. |
+| `Agent` tool (dispatch teammate) | Native `spawn_agent` with `agent_type="statsclaw-<role>"` |
+| Writer worktrees | Use separately provided worktrees when required by the task |
 | `AskUserQuestion` | Leader prints a numbered-options question in markdown and pauses the session — the user replies in the next turn |
 | `Skill` tool (invoke skill) | Reference the skill's SKILL.md path in the prompt; the model loads it via file read |
 | `ExitPlanMode` | Not required — Codex does not have plan mode; leader prints the plan and proceeds on user approval |
-| Plugin-mode `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` (set by `setup.cmd start-native` or `setup.cmd start`) |
+| Plugin-mode `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` (set by `setup.cmd`) |
 | Plugin-mode `${CLAUDE_PLUGIN_DATA}` | `${STATSCLAW_CODEX_DATA}` (defaults to `~/.codex/data/statsclaw/`) |
-| `~/.claude/settings.json` `agent: leader` | `$CODEX_HOME/statsclaw-leader-v2.config.toml` |
+| Role configuration | `$CODEX_HOME/agents/statsclaw-<role>.toml` |
 | Claude Code slash commands | Plugin skills invoked with `$<name>` after explicit enablement |
 
-**Native mode** is selected by `setup.cmd start-native`. The Leader is the interactive root thread. Spawn a named `statsclaw-<role>` subagent per assignment. Use `fork_turns="none"` when exposed by the tool, or `fork_context=false` with the V1 tool. Supply the framework path, role inputs, writable paths, and expected artifacts. Wait for real results before applying the workflow gates. The Reviewer returns its full review in its final message, and the Leader saves it as `review.md`.
+`setup.cmd` starts the native workflow. The Leader is the interactive root thread. Spawn a named `statsclaw-<role>` subagent per assignment. Use `fork_turns="none"` when exposed by the tool, or `fork_context=false` with the V1 tool. Supply the framework path, role inputs, writable paths, and expected artifacts. Wait for real results before applying the workflow gates. The Reviewer returns its full review in its final message, and the Leader saves it as `review.md`.
 
 Native subagents inherit the parent sandbox. The Reviewer follows read-only instructions, and pipeline rules separate the inputs the Leader sends. Native dispatch shares filesystem access and has no automatic worktree creation, merge-back or cleanup. Follow the [isolation skill](skills/isolation/SKILL.md) when a task requires stronger guarantees.
-
-**Legacy mode** uses `scripts/dispatch.sh`. The wrapper:
-
-1. Reads `profile` and `isolation` from `agents/<role>.md`. The selected profile overlay or an explicit `--model` supplies any role-specific model.
-2. If `isolation: worktree`, creates a git worktree at `${STATSCLAW_CODEX_DATA}/worktrees/<role>-<request-id>/` and `cd`s into it.
-3. Invokes `codex exec` with the selected profile, absolute `--cd`, and the role sandbox. The prompt is passed through stdin and references the agent instructions. Reviewer returns its Markdown through the CLI's final-message output while its session stays read-only.
-4. For a worktree, verifies the writer commit and integrates it into the original target branch under a repository-level lock. When parallel writers have diverged, the dispatcher can create a merge commit. It removes the worktree only after confirming integration and checking for uncommitted files. Failed worktrees and dispatch logs stay available for recovery.
-5. Returns the teammate's final artifact path(s) to the leader.
-
-Use the selected dispatch mode wherever a workflow or skill calls for a teammate. In native mode, interpret `dispatch.sh` examples in older skills as legacy examples and apply the native dispatch rules above. The workflow gates and role responsibilities apply in both modes.
 
 ---
 
 ## Installation
 
-On Windows, run the checkout's `setup.cmd start-native` from the target project. It installs the native roles into `CODEX_HOME/agents` and starts Leader. `setup.cmd native` installs the roles without starting a session. For legacy Bash mode, use `setup.cmd` to configure the role overlays and `setup.cmd start` to launch. See the [README](README.md).
+On Windows, run the checkout's `setup.cmd` from the target project. It installs missing native role definitions into `CODEX_HOME/agents` and starts Leader. See the [README](README.md).
 
 ---
 
@@ -56,7 +46,7 @@ Read `agents/leader.md` before doing anything. Then follow the **Mandatory Execu
 
 ## Workflow Catalog (Codex Edition)
 
-Identical to upstream StatsClaw. See `skills/statsclaw-protocol/SKILL.md` for the full catalog.
+The catalog preserves the upstream workflow numbers. See `skills/statsclaw-protocol/SKILL.md` for the protocol and availability.
 
 | # | Name | Trigger | Agent Sequence |
 | --- | --- | --- | --- |
@@ -68,7 +58,7 @@ Identical to upstream StatsClaw. See `skills/statsclaw-protocol/SKILL.md` for th
 | 6 | Validation | Run tests only | `leader → tester` |
 | 7 | Ship Only | Push reviewed changes | `leader → reviewer → shipper` |
 | 8 | Review Only | Assess without shipping | `leader → reviewer` |
-| 9 | Scheduled Loop | Recurring execution | `leader → /loop → inner workflow` |
+| 9 | Scheduled Loop | Recurring execution | Temporarily unavailable in native mode |
 | 10 | Simplified | Small routine change (user confirms) | `leader → builder → tester → shipper?` |
 | 11 | Simulation Study | New estimator + Monte Carlo evaluation | `leader → planner → [builder ∥ simulator] → tester → scriber → [distiller]? → reviewer → shipper?` |
 | 12 | Simulation Only | Monte Carlo study on existing estimator | `leader → planner → simulator → tester → scriber → [distiller]? → reviewer → shipper?` |
@@ -84,7 +74,7 @@ Users should never need to learn framework terminology. Leader parses natural la
 | --- | --- |
 | `patrol fect issues on cfe` | Scans open issues in xuyiqing/fect, fixes on `cfe` branch, pushes PRs, replies to issues |
 | `fix fect issue #42` | Runs full workflow to fix issue #42, pushes fix, comments on the issue |
-| `monitor fect issues every 30min` | Recurring patrol with 30-minute interval |
+| `monitor fect issues every 30min` | Scheduled execution is temporarily unavailable in native mode |
 | `simulate the finite-sample properties` | Runs Monte Carlo simulation study (workflow 11 or 12) |
 | `enable brain` | Enables Brain mode — agents read shared knowledge, noteworthy discoveries offered for contribution |
 | `ship it` | Pushes current changes and creates PR |
@@ -111,7 +101,6 @@ ${STATSCLAW_CODEX_DATA}/
 ├── <target-repo>/                    # target repo checkout (clone mode only)
 ├── brain/                            # statsclaw/brain clone (brain mode only)
 ├── brain-seedbank/                   # statsclaw/brain-seedbank clone (brain mode only)
-├── worktrees/                        # transient worktrees for writer teammates
 └── workspace/                        # workspace repo (GitHub)
     └── <repo-name>/
         ├── context.md
@@ -155,7 +144,7 @@ All principles from upstream StatsClaw apply verbatim:
 - **Planner first, always.**
 - **Adversarial verification by design.**
 - **Hard gates, not soft advice.**
-- **Worktree isolation for writers.**
+- **Explicit writer boundaries.** Supply separate worktrees when the task requires them.
 - **Ship actions are explicit.**
 - **Surgical scope.**
 - **Clean target repos.**

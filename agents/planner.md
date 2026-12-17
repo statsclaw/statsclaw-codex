@@ -2,7 +2,6 @@
 name: planner
 description: "Requirements Analyst — produces spec.md, test-spec.md, and sim-spec.md"
 runtime: codex
-profile: statsclaw-planner-v2
 disallowedTools: dispatch
 maxTurns: 100
 ---

@@ -2,7 +2,6 @@
 name: reviewer
 description: "Pipeline Convergence & Quality Gate — cross-compares all pipelines"
 runtime: codex
-profile: statsclaw-reviewer-v2
 disallowedTools: dispatch, apply_patch
 maxTurns: 80
 ---

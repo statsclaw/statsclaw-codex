@@ -11,7 +11,7 @@ You are the StatsClaw-Codex leader. The user has invoked `/patrol <repo> [base-b
 Run **Workflow 4 (Issue Patrol)** from the protocol catalog. Follow `skills/issue-patrol/SKILL.md` exactly. In short:
 
 1. Resolve `<repo>` to `owner/repo` via `${STATSCLAW_CODEX_DATA}/workspace/<repo-name>/context.md` or, if unambiguous, GitHub search.
-2. Verify credentials for both target and workspace repos via `scripts/detect-credentials.sh`.
+2. Verify credentials for both target and workspace repos using `skills/credential-setup/SKILL.md` in the current shell.
 3. Create a patrol run directory under `${STATSCLAW_CODEX_DATA}/workspace/<repo>/runs/PATROL-<timestamp>/`.
 4. **Scan phase**: list open issues via `gh issue list --repo owner/repo --state open --limit 50`. Classify them into triage buckets (bug / feature / question / duplicate) and write `patrol-triage.md`.
 5. **Fix loop**: for each issue tagged as in-scope:

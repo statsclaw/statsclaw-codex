@@ -18,7 +18,7 @@ leader → reviewer
 ## Steps
 
 1. **Locate the run directory.** Use the most recent run under `${STATSCLAW_CODEX_DATA}/workspace/<repo>/runs/` (or the run the user explicitly names).
-2. **Dispatch reviewer.** `scripts/dispatch.sh reviewer <run-dir>`.
+2. **Dispatch reviewer.** Use native `spawn_agent` with `agent_type="statsclaw-reviewer"` and pass the run path and review inputs.
 3. **Reviewer reads ALL artifacts**:
    - `request.md`, `impact.md`, `comprehension.md`
    - `spec.md`, `test-spec.md`, `sim-spec.md` (if present)

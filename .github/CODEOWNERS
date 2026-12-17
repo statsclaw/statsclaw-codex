@@ -17,16 +17,14 @@
 # Profiles — language-specific rules (community contributions welcome, but reviewed)
 /profiles/ @statsclaw/maintainers
 
-# Dispatch & wrapper scripts — core Codex runtime primitives
+# Optional maintenance scripts
 /scripts/ @statsclaw/maintainers
 
 # Slash command prompts
 /prompts/ @statsclaw/maintainers
 
-# Installer / uninstaller
-/install.sh @statsclaw/maintainers
-/uninstall.sh @statsclaw/maintainers
-/codex-config.example.toml @statsclaw/maintainers
+# Native launcher
+/setup.cmd @statsclaw/maintainers
 
 # CI/CD and repo infrastructure
 /.github/ @statsclaw/maintainers

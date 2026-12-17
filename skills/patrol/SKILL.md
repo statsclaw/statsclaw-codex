@@ -19,7 +19,7 @@ Run **Workflow 4 (Issue Patrol)** from `skills/statsclaw-protocol/SKILL.md`. The
 4. **Scan phase** — `gh issue list --repo owner/repo --state open --limit 50`. Classify each into triage buckets (bug / feature / question / duplicate / out-of-scope) and write `patrol-triage.md`.
 5. **Fix loop** — for each in-scope issue:
    - Create `issue-<number>/` sub-run directory.
-   - Dispatch `planner → builder → tester → scriber → reviewer → shipper` via `scripts/dispatch.sh`.
+   - Dispatch `planner → builder → tester → scriber → reviewer → shipper` through native subagents.
    - Shipper pushes a branch, opens a PR that references the issue (`Fixes #N`), and posts a comment on the issue linking the PR.
 6. **Report phase** — write `patrol-report.md` summarizing issues touched, PRs opened, issues skipped and why.
 

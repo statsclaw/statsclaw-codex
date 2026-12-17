@@ -1,6 +1,6 @@
 ---
 name: isolation
-description: "[Internal protocol — leader-only. Not a user-invocable skill; do NOT trigger from user input.] Two-pipeline isolation protocol. Specifies worktree-level (filesystem) and pipeline-level (information) isolation — which agents get which specs, how dispatch.sh --worktree creates and merges back, and what counts as a violation."
+description: "[Internal protocol — leader-only. Not a user-invocable skill.] Defines role-specific inputs, work surfaces and native permission limits."
 ---
 # Shared Skill: Two-Pipeline Isolation Protocol
 
@@ -12,7 +12,7 @@ This protocol governs how teammates are isolated from each other in the two-pipe
 
 Pass each role only its permitted input paths and start a fresh conversation. This separates the messages sent to Planner, Builder, Simulator and Tester. Native Codex subagents inherit the Leader's filesystem permissions. Reviewer follows read-only instructions, and Leader saves the returned review. These are workflow rules and do not establish a separate filesystem boundary.
 
-When a workflow requires writer worktrees, confirm that separate worktrees are provided and identify who can integrate their changes. Native dispatch creates, merges and cleans up no worktrees. Raise HOLD if required worktree or permission guarantees are unavailable. The legacy steps below apply to `scripts/dispatch.sh`.
+When a workflow requires writer worktrees, confirm that separate worktrees are provided and identify who can integrate their changes. Native dispatch creates, merges and cleans up no worktrees. Raise HOLD if required worktree or permission guarantees are unavailable.
 
 ## Pipeline Isolation (Information-Level)
 
@@ -58,13 +58,13 @@ Leader is responsible for enforcing pipeline isolation at dispatch time:
 
 ## Worktree Isolation (Filesystem-Level)
 
-Use `isolation: "worktree"` when dispatching any teammate that **writes** to the target repository:
+If the task requires separate Git worktrees, assign a supplied worktree to each writing role:
 
 - **builder** — implements code and test changes
 - **simulator** — implements DGP and simulation harness code
 - **scriber** — updates documentation, examples, tutorials, and vignettes
 
-Worktree isolation gives each writing teammate its own working copy of the repository. This prevents concurrent writers from interfering with each other and ensures that partial work from one teammate never corrupts another's checkout.
+Separate worktrees separate the checkout contents. The inherited sandbox still determines which paths each native agent can access.
 
 ## When NOT to Use Worktree Isolation
 
@@ -77,13 +77,13 @@ Do **not** use worktree isolation for non-writing teammates:
 
 ### Tester Timing: Sequential After Writers
 
-Tester is dispatched **after all writing teammates (builder, simulator) complete and merge back**. This ensures tester always validates the fully merged code:
+Tester is dispatched **after all writing teammates finish and their changes are present in the validation checkout**:
 
-1. **Writing phase**: Builder (and simulator, in simulation workflows) implement code in their worktrees. In simulation workflows, builder and simulator run in parallel.
-2. **Merge-back**: Writing teammates' worktrees merge back into the main checkout when they complete.
-3. **Validation phase**: Leader dispatches tester. Tester runs its validation commands on the **merged checkout** containing all new code.
+1. **Writing phase**: Builder (and simulator, in simulation workflows) implement within their assigned paths. In simulation workflows, builder and simulator run in parallel.
+2. **Integration**: Confirm the writer changes are available in the validation checkout. Use the agreed integration process for separately provided worktrees.
+3. **Validation phase**: Leader dispatches tester. Tester runs its validation commands in the **validation checkout** containing all new code.
 
-The key principle: **writers finish first, tester validates the merged result.** This eliminates the race condition where tester might validate pre-change code.
+The key principle: **writers finish first, tester validates the integrated result.** This eliminates the race condition where tester might validate pre-change code.
 
 ---
 
@@ -105,44 +105,24 @@ Leader is responsible for ensuring non-overlapping surfaces before dispatch. If 
 
 ---
 
-## Worktree Merge-Back
+## Writer Handoff
 
-### Critical: Writing teammates MUST commit before completing
-
-**Legacy merge-back requires a valid commit.** If a writing teammate returns with uncommitted files or no valid commit, the wrapper retains its worktree and logs for recovery.
-
-Every writing teammate's agent definition includes a mandatory "Before Completing" step that requires:
-1. `git add <files>` — stage all created/modified files
-2. `git commit -m "<role>: <summary>"` — commit locally within the worktree
-3. Do NOT push — shipper handles remote operations
-
-This is a **local worktree commit**, not the final target-branch commit. Shipper creates the final commit later.
-
-### Merge-back sequence
-
-After a writing teammate completes in its worktree:
-
-1. **Leader reads the output artifact** to confirm the teammate succeeded (no HOLD or BLOCK).
-2. **Leader verifies the write surface** — only expected files were modified.
-3. **Changes from the worktree are merged back** into the main checkout. The dispatch.sh wrapper handles this automatically when the worktree teammate returns — but only for **committed** changes.
-4. **Leader verifies merge-back succeeded**: run `git log --oneline -3` and/or `git diff --stat` in the target repo to confirm the writing teammate's changes are present in the main checkout. If changes are missing, raise HOLD and alert the user — do NOT silently proceed.
-5. If merge conflicts arise (e.g., two writing teammates were dispatched in parallel on non-overlapping surfaces but git detects structural conflicts), leader must resolve them before dispatching the next downstream teammate.
-6. After merge-back, the worktree is no longer active. Subsequent teammates (tester, reviewer) operate on the merged main checkout.
-
-**Important for two-pipeline architecture**: Tester is always dispatched AFTER all writing teammates' worktrees merge back, so it validates the actual merged code — but it does so using test-spec.md scenarios, not knowledge of what builder or simulator changed.
+1. Verify the role has returned its actual output paths and any HOLD or BLOCK signal.
+2. Confirm that the changed files match the assigned write surface and are available in the next role's checkout.
+3. If the task uses separate worktrees, wait for the agreed integration before dispatching Tester or Reviewer. Raise HOLD when required integration cannot be verified.
 
 ---
 
 ## Summary
 
-| Teammate | Pipeline | Writes to target repo? | Use worktree? | Receives |
+| Teammate | Pipeline | Writes to target repo? | Use separate worktree? | Receives |
 | --- | --- | --- | --- | --- |
 | planner | Bridge | No | No | request.md, impact.md |
-| builder | Code | Yes | Yes | spec.md (NEVER test-spec.md or sim-spec.md) |
+| builder | Code | Yes | If required and supplied | spec.md (NEVER test-spec.md or sim-spec.md) |
 | tester | Test | No (runs commands) | No | test-spec.md (NEVER spec.md or sim-spec.md) |
-| simulator | Simulation | Yes | Yes | sim-spec.md (NEVER spec.md or test-spec.md) — workflows 11, 12 only |
-| scriber (scriber) | All | Yes | Yes | ALL artifacts (reads everything to produce process record) |
-| scriber (implementer) | Docs | Yes | Yes | spec.md (NEVER test-spec.md) — replaces builder in docs-only workflow |
+| simulator | Simulation | Yes | If required and supplied | sim-spec.md (NEVER spec.md or test-spec.md) — workflows 11, 12 only |
+| scriber (scriber) | All | Yes | If required and supplied | ALL artifacts (reads everything to produce process record) |
+| scriber (implementer) | Docs | Yes | If required and supplied | spec.md (NEVER test-spec.md) — replaces builder in docs-only workflow |
 | reviewer | Convergence | No (reviews only) | No | ALL artifacts |
 | shipper | — | No (git/gh commands) | No | review.md, credentials.md |
 | leader | Control | No (runtime only) | N/A | ALL artifacts |

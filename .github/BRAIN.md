@@ -80,7 +80,7 @@ A: Yes. Say "turn off brain" at any time. Your `BrainMode` will be set to `"isol
 A: Open an issue on `statsclaw/brain-seedbank` requesting removal. Admin will handle it.
 
 **Q: How do I contribute knowledge manually?**
-A: Use the `/contribute` command at any time during a session. On Claude Code it's a built-in slash command; on Codex CLI it's a prompt file at `~/.codex/prompts/contribute.md` (installed by `install.sh`). Either way, it summarizes what you learned — what worked, what required manual intervention, and what domain-specific patterns emerged — and offers to submit a structured report to `statsclaw/brain-seedbank`. You always review and approve before anything is shared. See `skills/contribute/SKILL.md`.
+A: Ask the Leader to use `skills/contribute/SKILL.md` during a Codex session. The workflow summarizes reusable lessons and offers a structured report for `statsclaw/brain-seedbank`. You review and approve any contribution before it is shared.
 
 **Q: Does Brain mode slow down my workflow?**
 A: Minimally. Reading adds a few seconds (brain repo pull). Contributing happens at the end of the workflow and only when noteworthy knowledge was produced.
@@ -166,7 +166,7 @@ Distiller is NOT dispatched on every workflow. Leader evaluates:
 
 Users can invoke `/contribute` at any time to explicitly trigger knowledge extraction and contribution. This is the **user-invocable entry point** for brain contributions — it bypasses the automatic frequency heuristic (since the user has explicitly signaled intent to share) but applies the same quality gate, privacy scrub, and mandatory user consent.
 
-On Claude Code, `/contribute` is a built-in slash command. On Codex CLI, it's a prompt file at `~/.codex/prompts/contribute.md` installed by `install.sh` — invoking it tells the leader to load the corresponding skill.
+On Codex, ask the Leader to load `skills/contribute/SKILL.md`. On Claude Code, `/contribute` is a built-in slash command.
 
 **Flow**: `/contribute` → leader gathers session artifacts → distiller extracts knowledge → leader presents to user → user approves → shipper creates PR to brain-seedbank
 

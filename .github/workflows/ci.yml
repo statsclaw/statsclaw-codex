@@ -51,7 +51,7 @@ jobs:
           yamllint -d relaxed .github/ISSUE_TEMPLATE/*.yml .github/DISCUSSION_CATEGORY_FORMS/*.yml .github/workflows/*.yml
 
   # ─────────────────────────────────────────────────────────
-  # 4. Shell scripts sanity (dispatch.sh, worktree.sh, etc.)
+  # 4. Optional shell helper and CI script lint
   # ─────────────────────────────────────────────────────────
   shell-lint:
     name: Shell lint
@@ -63,7 +63,7 @@ jobs:
       - name: Run shellcheck on scripts/
         run: |
           shopt -s nullglob
-          files=(scripts/*.sh install.sh uninstall.sh .github/scripts/*.sh)
+          files=(scripts/*.sh .github/scripts/*.sh)
           if [ ${#files[@]} -eq 0 ]; then
             echo "No shell scripts found to lint"
             exit 0
@@ -71,10 +71,10 @@ jobs:
           shellcheck -S warning "${files[@]}"
 
   # ─────────────────────────────────────────────────────────
-  # 5. Codex role overlays and launcher contracts
+  # 5. Native Custom Agent definitions
   # ─────────────────────────────────────────────────────────
   validate-toml:
-    name: Validate Codex launchers (${{ matrix.os }})
+    name: Validate native Codex roles (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -84,5 +84,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test role configuration and launcher arguments
-        run: python -B -m unittest discover -s tests -p test_launchers.py -v
+      - name: Check native role definitions
+        run: python -B -m unittest discover -s tests -p test_native_roles.py -v

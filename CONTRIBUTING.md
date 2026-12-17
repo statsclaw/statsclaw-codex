@@ -54,10 +54,10 @@ Areas shared by both distributions:
 
 Areas specific to the Codex distribution (`statsclaw/statsclaw-codex` only):
 
-- **Dispatch & wrapper scripts** (`scripts/`) — Improve `dispatch.sh`, `worktree.sh`, `detect-credentials.sh`, `loop.sh`
+- **Native dispatch** (`agents/native/`, `AGENTS.md`) — Keep role registration and workflow routing aligned.
 - **Slash command prompts** (`prompts/`) — Improve `/contribute`, `/loop`, `/ship-it`, `/review`, `/patrol`, `/simulate`, `/brain`
-- **Installer** (`install.sh`, `uninstall.sh`) — Improve installation UX on Codex CLI
-- **Codex profile config** (`codex-config.example.toml`) — Tune sandboxing, approval policies, and model choices per agent
+- **Windows launcher** (`setup.cmd`) — Install and start the native roles.
+- **Custom Agent definitions** (`agents/native/`) — Maintain the role descriptions and links to their Markdown instructions.
 
 Check [issues labeled `good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) for beginner-friendly tasks.
 
@@ -71,7 +71,7 @@ Check [issues labeled `good first issue`](../../issues?q=is%3Aissue+is%3Aopen+la
 
 #### Keeping Parity Across Distributions
 
-When a change to the protocol, an agent, a skill, a profile, a template, or a brain entry schema lands on one repo, the same change should land on the other. The Codex repo also re-applies the Codex-equivalent substitutions (`Agent` tool → `scripts/dispatch.sh`, `AskUserQuestion` → numbered-options markdown question, `Skill` tool → file-reference load, `${CLAUDE_PLUGIN_ROOT}` → `${STATSCLAW_CODEX_ROOT}`, etc.).
+When a change to the protocol, an agent, a skill, a profile, a template, or a brain entry schema lands on one repo, the same change should land on the other. The Codex repo also re-applies the Codex-equivalent substitutions (`Agent` tool → native `spawn_agent`, `AskUserQuestion` → numbered-options markdown question, `Skill` tool → file-reference load, `${CLAUDE_PLUGIN_ROOT}` → `${STATSCLAW_CODEX_ROOT}`, etc.).
 
 When you open a PR that touches a shared file, please:
 

@@ -40,7 +40,7 @@ body:
         - Simulation workflows
         - Documentation & tutorials
         - Brain system & knowledge sharing
-        - Codex-specific (dispatch.sh, prompts/, codex-config.example.toml, install.sh)
+        - Codex-specific (native agents, prompts, setup.cmd)
         - CI/CD & packaging
         - Other
     validations:

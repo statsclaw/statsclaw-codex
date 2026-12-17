@@ -1,6 +1,6 @@
 # StatsClaw-Codex Roadmap
 
-> **Vision**: Input a paper, a conversation, or a set of formulas — get a production-ready statistical package. Available on OpenAI Codex CLI with full parity to the upstream [Claude Code version](https://github.com/statsclaw/statsclaw).
+> **Vision** — Develop statistical packages from papers, formulas and conversations using the StatsClaw workflow on Codex CLI.
 
 StatsClaw-Codex is the OpenAI Codex CLI port of StatsClaw. It tracks the same product roadmap as the upstream — the port exists to make the 9-agent adversarial-verification workflow available wherever the user prefers to run Codex CLI. This roadmap tracks where we are and where we're headed.
 
@@ -11,21 +11,17 @@ StatsClaw-Codex is the OpenAI Codex CLI port of StatsClaw. It tracks the same pr
 - [x] Full port of the 9 agent definitions (leader, planner, builder, tester, scriber, reviewer, simulator, distiller, shipper)
 - [x] Full port of all 15 protocol skills (`statsclaw-protocol`, `brain-sync`, `contribute`, `credential-setup`, `handoff`, `isolation`, `issue-patrol`, `mailbox`, `privacy-scrub`, `profile-detection`, `progress-bar`, `simplified-workflow`, `simulation-study`, `workspace-sync`, `attribution`)
 - [x] 9 language profiles shared verbatim with upstream
-- [x] `scripts/dispatch.sh` wrapper — Codex equivalent of the `Agent` tool
-- [x] `scripts/worktree.sh` — `isolation: worktree` implementation
-- [x] `scripts/detect-credentials.sh` — credential gate
-- [x] `scripts/loop.sh` — recurring-execution primitive
-- [x] Slash commands in `prompts/` (`/contribute`, `/loop`, `/ship-it`, `/review`, `/patrol`, `/simulate`, `/brain`)
-- [x] `install.sh` / `uninstall.sh` — register plugin with `~/.codex/`
-- [x] `codex-config.example.toml` — per-agent Codex profiles
+- [x] Native `spawn_agent` dispatch and nine Custom Agent definitions
+- [x] `setup.cmd` installs the roles and starts the interactive Leader
+- [x] Isolated native Probit workflow acceptance
+- Scheduled `$loop` execution is temporarily unavailable in native mode.
 - [x] CI for structure validation, markdown lint, YAML lint
-- [ ] Integration tests that actually invoke `codex exec` against a scratch target repo
 - [ ] Documented migration path for existing StatsClaw-on-Claude users who want to try the Codex version side-by-side
 
 ## Phase 1: Foundation (Shared with upstream)
 
 - [x] Multi-pipeline agent architecture (leader, planner, builder, tester, scriber, reviewer, shipper)
-- [x] Pipeline isolation (code / test / simulation never see each other's specs)
+- [x] Separate specification handoffs for code, test, and simulation. Native subagents share the parent's filesystem permissions.
 - [x] 9 language profiles (R, Python, Julia, TypeScript, Stata, Go, Rust, C, C++)
 - [x] Workspace repo for runtime state and audit trails
 - [x] Issue patrol — scan and auto-fix GitHub issues

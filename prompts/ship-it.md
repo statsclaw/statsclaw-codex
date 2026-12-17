@@ -15,9 +15,9 @@ leader → reviewer → shipper
 
 Steps:
 
-1. Verify the current run directory has `review.md` with verdict `PASS` or `PASS WITH NOTE`. If no recent review exists, dispatch reviewer first via `scripts/dispatch.sh reviewer <run-dir>`.
+1. Verify the current run directory has `review.md` with verdict `PASS` or `PASS WITH NOTE`. If no recent review exists, dispatch reviewer first using native `spawn_agent` with `agent_type="statsclaw-reviewer"` and the run path.
 2. If reviewer returns `STOP`, do NOT proceed. Report the failure reason to the user and stop.
-3. If review is PASS, dispatch shipper via `scripts/dispatch.sh shipper <run-dir>`. Shipper:
+3. If review is PASS, dispatch shipper using native `spawn_agent` with `agent_type="statsclaw-shipper"` and the authorized shipping scope. Shipper:
    - Creates/updates the branch, commits ARCHITECTURE.md + code changes, pushes.
    - Opens or updates a PR with a descriptive title and body.
    - Syncs run log + CHANGELOG.md + HANDOFF.md to the workspace repo.

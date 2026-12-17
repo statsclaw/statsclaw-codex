@@ -1,8 +1,0 @@
-# Writable StatsClaw Codex CLI profile overlay for 0.177.4.
-# Copy to $CODEX_HOME/statsclaw-<role>-v2.config.toml for each writable role.
-# See codex-config.reviewer.example.toml for the Reviewer overlay.
-# Leave model unset to inherit the user's configured model, or set model here
-# to pin a model for this individual role. The dispatch --model option wins.
-
-approval_policy = "never"
-sandbox_mode = "workspace-write"

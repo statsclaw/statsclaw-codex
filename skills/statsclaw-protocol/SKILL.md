@@ -7,7 +7,7 @@ description: "[Internal protocol — leader-only. Not a user-invocable skill; do
 
 StatsClaw-Codex is the Codex CLI port of [StatsClaw](https://github.com/statsclaw/statsclaw). It is a reusable workflow framework for building, validating, documenting, reviewing, and externalizing code changes with Codex CLI across multiple languages. The repository contains the framework only: orchestration rules, agent definitions, templates, profiles, and docs.
 
-**Codex primitive mapping.** Select native dispatch for `setup.cmd start-native`. Select `scripts/dispatch.sh <role> <run-dir>` for legacy mode and use `--worktree` for writer roles. In either mode, `AskUserQuestion` maps to a numbered-options question and `Skill` maps to reading the specified `SKILL.md`. Keep the roles, workflow gates, and signal handling.
+**Codex primitive mapping.** Run `setup.cmd` to start the native Leader. Use `spawn_agent` with `agent_type="statsclaw-<role>"` for teammate dispatch. A numbered-options question maps to `AskUserQuestion`, and reading the specified `SKILL.md` maps to `Skill`. Keep the roles, workflow gates, and signal handling.
 
 StatsClaw does **not** version user runtime state. All request state, project contexts, generated specs, shared task lists, mailboxes, locks, and run artifacts live inside the **workspace repository** under `.repos/workspace/<repo-name>/`. The workspace repo is a user-specified GitHub repository (e.g., `[username]/workspace`) that serves as both the runtime state directory and the permanent log archive. There is no separate `.statsclaw/` directory.
 
@@ -49,7 +49,7 @@ This keeps target repos clean (code + `ARCHITECTURE.md` + essential user-facing 
 
 This section is the entry point for every non-trivial user request. You MUST follow these steps in order. You MUST NOT skip steps. You MUST NOT do the user's work directly without completing this protocol. If you find yourself doing substantive analysis, implementation, or review work without having created `request.md` and `impact.md` first, STOP immediately and restart from step 3.
 
-**CRITICAL: You are the Team Leader (`leader`). You MUST use the selected dispatch mode for every teammate. You MUST NOT perform teammate work yourself. If you catch yourself doing builder, tester, scriber, reviewer, planner, simulator, or shipper work directly, STOP and dispatch it to an agent instead.**
+**CRITICAL: You are the Team Leader (`leader`). You MUST use native subagents for every teammate. You MUST NOT perform teammate work yourself. If you catch yourself doing builder, tester, scriber, reviewer, planner, simulator, or shipper work directly, STOP and dispatch it to an agent instead.**
 
 1. **SETUP**: Acquire the workspace repo (see step 2). Read `.repos/workspace/<repo-name>/context.md`. If it does not exist, create the runtime structure first (see Session Startup below). Read the active package context.
 2. **ACQUIRE REPOS**: Acquire BOTH the target repo AND the workspace repo upfront. Both must be local before any work begins.
@@ -72,11 +72,11 @@ This section is the entry point for every non-trivial user request. You MUST fol
 5. **LEADER PLANNING**: Read `agents/leader.md`. Act as `leader`. Explore the target repository to identify affected surfaces. Write `impact.md` (affected files, risk areas, required teammates). Identify the profile from `profiles/`. Update `status.md` to `PLANNED`.
 6. **DISPATCH TEAMMATES (Two-Pipeline Architecture)**: See "Agent Teams Model" below for the architecture. Dispatch per the selected workflow:
    - a. **planner** — ALWAYS dispatched for non-trivial requests. **MANDATORY when the user uploads files** (PDF, Word, txt, tex, images with formulas) — these contain primary source material that planner must deeply comprehend before any specs are produced. Pass ALL uploaded file paths in the dispatch prompt. Planner produces `comprehension.md` (verification of understanding), `spec.md` (code pipeline), and `test-spec.md` (test pipeline). **For simulation workflows (11, 12)**: planner also produces `sim-spec.md` (simulation pipeline). **If planner raises HOLD with comprehension questions, leader MUST forward them to the user via a numbered-options markdown question and re-dispatch planner with the answers. Iterate until planner confirms FULLY UNDERSTOOD.** Update status to `SPEC_READY`.
-   - b. **Code changes** (source files, algorithms, features, bug fixes): dispatch **builder** first (with `spec.md`). After builder completes and its worktree merges back, dispatch **tester** (with `test-spec.md`) to validate the merged code.
-     - **Code + simulation** (new estimator + Monte Carlo study): dispatch **builder + simulator IN PARALLEL** in the same message. Builder gets `spec.md`, simulator gets `sim-spec.md`. After both complete and merge back, dispatch **tester** (with `test-spec.md`) to validate all merged code. Tester validates both unit tests and simulation results.
-     - **Simulation only** (existing estimator, no code changes): dispatch **simulator** first (with `sim-spec.md`). After simulator completes and merges back, dispatch **tester** (with `test-spec.md`). No builder needed.
+   - b. **Code changes** (source files, algorithms, features, bug fixes): dispatch **builder** first (with `spec.md`). After Builder completes and its changes are present in the validation checkout, dispatch **tester** (with `test-spec.md`) to validate the delivered code.
+     - **Code + simulation** (new estimator + Monte Carlo study): dispatch **builder + simulator IN PARALLEL** in the same message. Builder gets `spec.md`, simulator gets `sim-spec.md`. After both complete and their changes are present in the validation checkout, dispatch **tester** (with `test-spec.md`) to validate the integrated code. Tester validates both unit tests and simulation results.
+     - **Simulation only** (existing estimator, no code changes): dispatch **simulator** first (with `sim-spec.md`). After Simulator completes and its changes are present in the validation checkout, dispatch **tester** (with `test-spec.md`). No builder needed.
      - **Docs-only changes** (quarto books, vignettes, tutorials, README, examples, man pages — NO source code): dispatch **scriber** only (from `spec.md`). Scriber implements the docs AND produces recording artifacts. No builder, no tester — docs don't need testing. After scriber, go directly to reviewer.
-   - c. **scriber** — **ALWAYS dispatched** in every non-lightweight workflow. Dispatch with `isolation: "worktree"`. Scriber is the **single owner** of all documentation, logging, and process recording.
+   - c. **scriber** — **ALWAYS dispatched** in every non-lightweight workflow. Scriber is the **single owner** of all documentation, logging, and process recording.
      - **In code workflows (1, 2, 4, 5)**: scriber is dispatched AFTER tester completes (which itself runs after builder). Reads ALL available run artifacts. Produces `ARCHITECTURE.md`, log entry with process record, and `docs.md`.
      - **In simulation workflows (11, 12)**: scriber is dispatched AFTER tester completes (which itself runs after builder and/or simulator). Reads ALL available run artifacts including `simulation.md`. Produces `ARCHITECTURE.md`, log entry with process record (including simulation results tables), and `docs.md`.
      - **In docs-only workflow (3)**: scriber IS the implementer — receives `spec.md` and implements documentation changes. Also produces `ARCHITECTURE.md`, log entry, and `docs.md` in the same dispatch.
@@ -87,7 +87,7 @@ This section is the entry point for every non-trivial user request. You MUST fol
    - f. **shipper** — ONLY if the user asked to ship, or issue-patrol is active. Produces `shipper.md`. Shipper commits code changes + `ARCHITECTURE.md` to the target repo, then syncs to the workspace repo: copies run log to `runs/`, copies `docs.md`, updates `CHANGELOG.md` and `HANDOFF.md`. See `skills/workspace-sync/SKILL.md`.
    - g. **workspace sync** — If the workflow does NOT include a ship step (workflows 1, 3, 6, 8, 10, 11, 12), leader MUST still dispatch shipper with a **workspace-sync-only** task after the last mandatory step (reviewer or tester). This ensures workflow logs are always pushed to the workspace repo even when no code is shipped.
    - **PIPELINE ISOLATION**: builder NEVER receives `test-spec.md` or `sim-spec.md`. Tester NEVER receives `spec.md`, `sim-spec.md`, or `implementation.md`. Simulator NEVER receives `spec.md`, `test-spec.md`, or `implementation.md`. In docs-only workflows, scriber receives `spec.md` (as implementer); no tester is dispatched. See `skills/isolation/SKILL.md`.
-7. **GATE**: Update `status.md` after EVERY teammate completes. Read the output artifact. Do NOT proceed past `STOP` or `BLOCK` signals. Respawn the responsible teammate on failure (max 3 retries per teammate before `HOLD`). **For writing teammates (builder, simulator, scriber) that ran with `isolation: "worktree"`: verify merge-back succeeded** by running `git log --oneline -3` or `git diff --stat` in the target repo to confirm changes are present. If changes are missing, the teammate likely failed to commit within the worktree — raise HOLD and alert the user. See `skills/isolation/SKILL.md` § Worktree Merge-Back.
+7. **GATE**: Update `status.md` after every teammate finishes and verify its artifacts before advancing. Honor STOP and BLOCK and dispatch the responsible teammate for corrections. After three unsuccessful retries, raise HOLD. Check that writer changes are available in the downstream validation checkout. When separate worktrees are required, confirm the agreed handoff and integration. See the [isolation skill](../isolation/SKILL.md).
 8. **AUTONOMOUS CONTINUATION**: Do NOT pause between stages to ask the user "should I continue?". Continue automatically through the full workflow until `DONE`, `HOLD`, or `STOP`.
 9. **PROGRESS BAR**: After EVERY `status.md` update, output a visual progress bar to the user. See `skills/progress-bar/SKILL.md` for format. This is mandatory — users must always know what stage the workflow is in.
 
@@ -108,19 +108,19 @@ Short prompts MUST work. A user message like "Work on https://github.com/foo/bar
 | `CREDENTIALS_VERIFIED` | Workspace repo access checked (warning, not hard gate) | `credentials.md` notes workspace repo status: PASS, FAIL (with user warning), or SKIP |
 | `PLANNED` | `request.md` and `impact.md` exist and are non-empty | Read the files |
 | `SPEC_READY` | `comprehension.md` and `spec.md` exist; `test-spec.md` also exists (except docs-only workflow 3, where it is not produced); `sim-spec.md` also exists for simulation workflows (11, 12) | Read file paths; for workflow 3, only `comprehension.md` + `spec.md` required; for simulation workflows, also verify `sim-spec.md` |
-| `SPEC_READY` | Planner was dispatched via the selected dispatch mode | Dispatch invocation and teammate result must be visible in the run evidence |
+| `SPEC_READY` | Planner was dispatched through native subagents | Dispatch invocation and teammate result must be visible in the run evidence |
 | `PIPELINES_COMPLETE` | `implementation.md` and `audit.md` exist (code workflows only; docs-only workflow 3 skips this state); `simulation.md` also exists for simulation workflows (11, 12) | Read file paths; for simulation workflows, also verify `simulation.md` |
 | `PIPELINES_COMPLETE` | Builder dispatched, and Simulator dispatched when applicable. Verify the required writer worktrees and integration. Tester runs after all writers complete | Dispatch invocations and applicable integration evidence must be visible |
 | `PIPELINES_COMPLETE` | Pipeline isolation verified (code workflows only) | Builder prompt has no test-spec.md or sim-spec.md; tester prompt has no spec.md or sim-spec.md; simulator prompt has no spec.md or test-spec.md |
 | `PIPELINES_COMPLETE` | Leader did NOT run any validation command directly | Self-check: no Bash calls to R CMD check, pytest, npm test, etc. |
 | `DOCUMENTED` | `ARCHITECTURE.md` exists in target repo root AND run directory; `docs.md` exists in run directory; log entry with process record exists in run directory | Read all file paths; verify log entry contains Process Record section |
-| `DOCUMENTED` | Scriber was dispatched via the selected dispatch mode | dispatch.sh invocation must exist |
+| `DOCUMENTED` | Scriber was dispatched through native subagents | native dispatch and its result must be recorded |
 | `KNOWLEDGE_EXTRACTED` | `brain-contributions.md` exists in run directory (brain mode `"connected"` only); user consent obtained via a numbered-options markdown question | Read file; verify user was asked. **This state is optional** — skip if brain mode is `"isolated"` or distiller was not dispatched |
-| `KNOWLEDGE_EXTRACTED` | Distiller was dispatched via the selected dispatch mode | dispatch.sh invocation must exist |
+| `KNOWLEDGE_EXTRACTED` | Distiller was dispatched through native subagents | native dispatch and its result must be recorded |
 | `REVIEW_PASSED` | `review.md` exists with verdict `PASS` or `PASS WITH NOTE` (standard workflows); OR `audit.md` exists with verdict PASS (workflow 10 — tester acts as quality gate) | Read the file, check verdict |
-| `REVIEW_PASSED` | Reviewer was dispatched via the selected dispatch mode (standard workflows); OR tester dispatched (workflow 10) | dispatch.sh invocation must exist |
+| `REVIEW_PASSED` | Reviewer was dispatched through native subagents (standard workflows); OR tester dispatched (workflow 10) | native dispatch and its result must be recorded |
 | `READY_TO_SHIP` | Status is `REVIEW_PASSED` | Read current status |
-| `DONE` | Shipper teammate dispatched (if ship requested) | dispatch.sh invocation must exist |
+| `DONE` | Shipper teammate dispatched (if ship requested) | native dispatch and its result must be recorded |
 
 **Before every `status.md` update**: read current status, verify ALL preconditions, read required artifacts, then write.
 
@@ -160,8 +160,7 @@ Before EVERY tool call, `leader` MUST check whether the action belongs to a team
 ## How to Dispatch a Teammate
 
 1. **Native mode.** Use `spawn_agent` with `agent_type="statsclaw-<role>"`. Use `fork_turns="none"` or V1 `fork_context=false`. Give the role a distinct name and pass only its assignment, framework location, target directory, run directory, allowed inputs and write surface. Wait for every required result. The Reviewer returns the full review in its final message for the Leader to save to `review.md`.
-2. **Legacy mode.** Use `scripts/dispatch.sh <role> <run-dir>` with `--worktree` for Builder, Simulator, and Scriber. Pass the target path and the role's task and inputs.
-3. **Isolation gate.** With native dispatch, a fresh conversation separates messages. The same parent permissions still apply to files. Confirm how required writer worktrees, write surfaces, and merge-back will be provided before assigning work. Raise HOLD when the requested isolation cannot be provided.
+2. **Isolation gate.** A fresh conversation separates messages. The parent permissions still apply to files. Confirm how required worktrees and downstream integration will be provided. Raise HOLD when the requested guarantees are unavailable.
 
 ### Teammate Prompt Template
 
@@ -174,7 +173,7 @@ Read your agent definition at [STATSCLAW_PATH]/agents/[role].md and follow its r
 - StatsClaw repo: [STATSCLAW_PATH]
 - Target repo: [TARGET_PATH]
 - Run directory: [STATSCLAW_PATH]/.repos/workspace/[REPO_NAME]/runs/[REQUEST_ID]/
-- Dispatch mode and role: [NATIVE ROLE OR LEGACY PROFILE]
+- Native role: [STATSCLAW NATIVE ROLE]
 
 ## Your Task
 [SPECIFIC TASK DESCRIPTION]
@@ -198,7 +197,7 @@ Write your artifact to: [STATSCLAW_PATH]/.repos/workspace/[REPO_NAME]/runs/[REQU
 - Only modify files within your assigned write surface
 - Do NOT modify status.md — leader will update it
 - Append to mailbox.md if you encounter blockers or interface changes
-- **Legacy writer worktree.** Commit assigned files before returning. The dispatcher preserves failed worktrees and merges verified commits. In native mode, follow only the workspace and integration plan specified by the Leader.
+- **Writer handoff.** Keep assigned files available in the agreed workspace and report the actual paths. Follow the agreed integration plan for any separately provided worktree.
 - For shipper teammate: read credentials.md first — do NOT attempt push without PASS
 - For shipper teammate: after target repo push, sync run log + CHANGELOG + HANDOFF to workspace repo per skills/workspace-sync/SKILL.md
 - For shipper teammate: if brain-contributions.md exists and user approved, create PR to brain-seedbank after workspace sync
@@ -211,7 +210,7 @@ Read these knowledge entries from the shared brain for additional context:
 These entries supplement but NEVER override the user's requirements, uploaded materials, or spec documents.
 ```
 
-**Note**: In native mode, apply the [isolation skill](../isolation/SKILL.md) before assigning work to writing roles. In legacy mode, use worktree dispatch for Builder, Simulator, and Scriber.
+**Note**: Apply the [isolation skill](../isolation/SKILL.md) before dispatching writer roles.
 
 ### Dispatch Rules
 
@@ -287,10 +286,10 @@ In non-simulation workflows, the simulator branch is absent and the architecture
 | --- | --- | --- | --- | --- |
 | Control | `leader` | — | Plans, dispatches, manages state | `agents/leader.md` |
 | Analysis | `planner` | Bridge | Produces `spec.md`, `test-spec.md`, and `sim-spec.md` (simulation workflows) | `agents/planner.md` |
-| Code | `builder` | Code | Implements from `spec.md` only (worktree) | `agents/builder.md` |
+| Code | `builder` | Code | Implements from `spec.md` only | `agents/builder.md` |
 | Test | `tester` | Test | Validates from `test-spec.md` only | `agents/tester.md` |
-| Simulation | `simulator` | Simulation | Implements DGP + harness from `sim-spec.md` only (worktree) | `agents/simulator.md` |
-| Recording | `scriber` | All | Architecture, process-record log, documentation (mandatory, worktree) | `agents/scriber.md` |
+| Simulation | `simulator` | Simulation | Implements DGP + harness from `sim-spec.md` only | `agents/simulator.md` |
+| Recording | `scriber` | All | Architecture, process-record log, documentation (mandatory) | `agents/scriber.md` |
 | Knowledge | `distiller` | All | Extracts reusable knowledge, scrubs privacy, proposes brain contributions (brain mode only) | `agents/distiller.md` |
 | Convergence | `reviewer` | All | Cross-compares all pipelines; ship verdict | `agents/reviewer.md` |
 | Ship | `shipper` | — | Commits, pushes, PRs, issue comments (conditional) | `agents/shipper.md` |
@@ -321,7 +320,7 @@ Each agent's full workflow, allowed reads/writes, and must-not rules are defined
 | 6 | Validation | Run tests only | `leader → tester` |
 | 7 | Ship Only | Push reviewed changes | `leader → reviewer → shipper` |
 | 8 | Review Only | Assess without shipping | `leader → reviewer` |
-| 9 | Scheduled Loop | Recurring execution | `leader → /loop → inner workflow` |
+| 9 | Scheduled Loop | Recurring execution | Temporarily unavailable in native mode |
 | 10 | Simplified | Small routine change (user confirms) | `leader → builder → tester → shipper?` |
 | 11 | Simulation Study | New estimator + Monte Carlo evaluation | `leader → planner → [builder ∥ simulator] → tester → scriber → [distiller]? → reviewer → shipper?` |
 | 12 | Simulation Only | Monte Carlo study on existing estimator | `leader → planner → simulator → tester → scriber → [distiller]? → reviewer → shipper?` |
@@ -343,9 +342,9 @@ Each agent's full workflow, allowed reads/writes, and must-not rules are defined
 - **Workflow 4**: See `skills/issue-patrol/SKILL.md` for patrol phases (scan, triage, fix loop, report).
 - **Workflow 6**: Lightweight — no planner, builder, or reviewer. Tester runs profile validation commands directly. State jumps directly from `PLANNED` to `PIPELINES_COMPLETE` (tester-only).
 - **Workflows 7–8**: Lightweight — skip the full pipeline. These are for already-completed work that needs shipping or review. State model requirements for `SPEC_READY` and `PIPELINES_COMPLETE` are waived; reviewer reads whatever artifacts are available.
-- **Workflow 9**: Leader invokes `/loop` via file reference. See "Scheduled Loop" below.
+- **Workflow 9**: Scheduled execution is temporarily unavailable. The workflow number is reserved.
 - **Workflow 10**: Simplified — for small, routine changes (≤3 files, no algorithms, no uploaded files). Leader asks user to confirm simplified vs full. Skips planner, scriber, reviewer. Builder uses `request.md` as spec. Tester is the quality gate. State: `PLANNED` → `PIPELINES_COMPLETE` → `REVIEW_PASSED` → `DONE`. See `skills/simplified-workflow/SKILL.md`. If complexity exceeds expectations, leader MUST escalate to full workflow.
-- **Workflow 11**: Simulation Study — new estimator + Monte Carlo evaluation. Planner produces three specs: `spec.md`, `test-spec.md`, `sim-spec.md`. Builder and simulator dispatch in parallel; after both complete, tester is dispatched to validate all merged code. Tester validates unit tests AND runs the full simulation, comparing results against acceptance criteria. Three-pipeline isolation. See `skills/simulation-study/SKILL.md`.
+- **Workflow 11**: Simulation Study — new estimator + Monte Carlo evaluation. Planner produces three specs: `spec.md`, `test-spec.md`, `sim-spec.md`. Builder and simulator dispatch in parallel; after both complete, tester is dispatched to validate the integrated code. Tester validates unit tests AND runs the full simulation, comparing results against acceptance criteria. Three-pipeline isolation. See `skills/simulation-study/SKILL.md`.
 - **Workflow 12**: Simulation Only — Monte Carlo study on an existing estimator. No builder needed. Planner produces `sim-spec.md` + `test-spec.md`. Simulator runs first; after it completes, tester is dispatched to validate. See `skills/simulation-study/SKILL.md`.
 - **Workflow 13**: Contribute — User-invoked knowledge contribution via `/contribute`. Lightweight: leader gathers session artifacts, dispatches distiller to extract knowledge, presents entries to user for consent, then dispatches shipper for brain-seedbank PR. No planner, builder, tester, scriber, or reviewer. See `skills/contribute/SKILL.md`.
 
@@ -367,7 +366,7 @@ Route semantically from intent. Do **not** require the user to learn trigger phr
 | "check" / "validate" / "run tests" | 6 (tester only) |
 | "ship it" / "push" / "open a PR" | 7 (reviewer → shipper) |
 | "review" / "is this safe?" | 8 (reviewer only) |
-| "loop" / "every Xm" / "monitor every" | 9 (/loop wrapping inner workflow) |
+| "loop" / "every Xm" / "monitor every" | 9 (temporarily unavailable) |
 | formalize math, equations, algorithms | 1 (code pipeline) |
 | "simulate" / "Monte Carlo" / "finite-sample properties" / "DGP" / "small-sample" / "coverage study" | 11 (simulation + code) or 12 (simulation only) |
 | new estimator + simulation evidence | 11 (simulation + code — [builder ∥ simulator] → tester) |
@@ -387,19 +386,7 @@ Routing is semantic. Leader interprets intent from natural language in any langu
 
 ## Scheduled Loop (Recurring Tasks)
 
-When the user's intent involves recurring or periodic execution, leader MUST activate the `/loop` skill via the file reference.
-
-**Trigger signals** (any language): explicit interval ("every 5m"), "loop"/"recurring"/"scheduled", "monitor"/"watch"/"keep checking", "continuously"/"repeatedly".
-
-**Activation**: Parse interval (default `10m`) and inner command, then invoke `/loop` via file reference.
-
-| User says | Leader invokes |
-| --- | --- |
-| `"patrol fect issues every 30min"` | `/loop 30m patrol fect issues on cfe` |
-| `"loop run tests every 10m"` | `/loop 10m run tests` |
-| `"monitor fect every 5m"` | `/loop 5m check fect` |
-
-**Rules**: Use file reference — do NOT implement polling with `sleep`. The `/loop` skill manages its own lifecycle.
+`$loop` is temporarily unavailable in native mode. Explain the limitation when a user requests recurring execution. Process one run only when the user requests a one-off workflow.
 
 ---
 
@@ -410,7 +397,7 @@ StatsClaw uses exactly **three** workflow signals. Each signal has one exclusive
 | Signal | Exclusive Owner | When Raised | Status Set To | Leader Response |
 | --- | --- | --- | --- | --- |
 | **HOLD** | planner, builder, scriber, simulator, distiller, shipper | Cannot proceed without user input: undefined symbol, ambiguous spec, conflicting API, unclear requirement, permission/access issue, infeasible simulation grid, ambiguous privacy scrub decision | `HOLD` | Pause run. Forward the specific question to user via a numbered-options markdown question. Re-dispatch the same teammate with the answer. |
-| **BLOCK** | tester (only) | Validation failed: tests fail, checks produce errors/warnings, numerical results outside tolerance | `BLOCKED` | Read `audit.md` failure details. **Respawn the responsible upstream teammate** (usually builder) via the selected dispatch mode — leader MUST NOT fix directly. After teammate fix, re-dispatch tester. |
+| **BLOCK** | tester (only) | Validation failed: tests fail, checks produce errors/warnings, numerical results outside tolerance | `BLOCKED` | Read `audit.md` failure details. **Respawn the responsible upstream teammate** (usually builder) through native subagents — leader MUST NOT fix directly. After teammate fix, re-dispatch tester. |
 | **STOP** | reviewer (only) | Quality gate failed: pipelines diverge, isolation breached, coverage gaps, unsafe to ship | `STOPPED` | Read `review.md` routing. Respawn the teammate reviewer identifies. Re-run affected pipeline(s), then re-dispatch reviewer. |
 
 ### Key Distinctions
@@ -438,7 +425,7 @@ STOP:   reviewer → leader → respawn per routing table → re-run pipeline(s)
 When tester issues BLOCK, leader MUST follow this exact sequence:
 
 1. **Read `audit.md`** — identify every failing check and the routing (which upstream teammate to respawn).
-2. **Respawn the upstream teammate via the selected dispatch mode** — pass the failure details from `audit.md` as context. Typically respawn builder; route to planner if the spec itself is wrong.
+2. **Respawn the upstream teammate through native subagents** — pass the failure details from `audit.md` as context. Typically respawn builder; route to planner if the spec itself is wrong.
 3. **NEVER fix directly** — even if the fix seems trivial (a typo, a syntax error, a missed pattern). Leader MUST NOT use `Edit`, `Write`, `sed`, or any tool to modify target repo files. This rule has NO exceptions. The reason: leader lacks the full context of what builder changed and may introduce new bugs.
 4. **After the respawned teammate completes**, re-dispatch tester to re-validate.
 5. **If tester blocks again**, repeat from step 1 (max 3 cycles).
@@ -501,7 +488,7 @@ For non-trivial requests, you MUST continue through the selected workflow withou
 - **Planner first, always.** Every non-trivial request starts with dual-spec production.
 - **Adversarial verification by design.** Independent convergence proves correctness.
 - **Hard gates, not soft advice.** State transitions have preconditions; artifacts are verified, not assumed.
-- **Worktree isolation for writers.** `isolation: "worktree"` for builder, scriber, and simulator.
+- **Explicit writer boundaries.** Use separately supplied worktrees when the task requires them.
 - **Ship actions are explicit.** Do not push unless the user asked, issue-patrol is active, or a single-issue fix was requested (workflow 5 — fixing an issue implies pushing the fix).
 - **Surgical scope.** Each run modifies only what the request requires.
 - **Clean target repos.** Workflow logs, process records, and handoff documents live in the workspace repo — never the target repo. `ARCHITECTURE.md` is the one exception: it lives in the target repo root so users can see the system architecture. Target repos contain only code + `ARCHITECTURE.md` + essential user-facing docs.
@@ -564,9 +551,7 @@ All runtime state lives inside the workspace repo, organized per target reposito
 statsclaw-codex/
 ├── AGENTS.md                # Codex entry point (imports statsclaw-protocol skill)
 ├── README.md
-├── install.sh               # registers plugin with ~/.codex/
-├── uninstall.sh
-├── codex-config.example.toml
+├── setup.cmd                # installs roles and starts native Leader
 ├── .codex-plugin/
 │   └── plugin.json          # plugin metadata
 ├── agents/
@@ -578,7 +563,8 @@ statsclaw-codex/
 │   ├── simulator.md
 │   ├── distiller.md
 │   ├── reviewer.md
-│   └── shipper.md
+│   ├── shipper.md
+│   └── native/              # nine native Custom Agent definitions
 ├── skills/
 │   ├── isolation/SKILL.md
 │   ├── mailbox/SKILL.md
@@ -596,7 +582,7 @@ statsclaw-codex/
 │   └── statsclaw-protocol/SKILL.md  # core orchestration protocol (AGENTS.md preload)
 ├── profiles/                # same 9 language profiles as upstream
 ├── templates/               # same runtime artifact templates
-├── prompts/                 # Codex slash commands (~/.codex/prompts/ targets)
+├── prompts/                 # workflow prompts
 │   ├── contribute.md
 │   ├── loop.md
 │   ├── ship-it.md
@@ -605,9 +591,6 @@ statsclaw-codex/
 │   ├── simulate.md
 │   └── brain.md
 ├── scripts/
-│   ├── dispatch.sh          # wraps `codex exec` for sub-agent dispatch
-│   ├── worktree.sh          # git worktree create/merge-back helper
-│   ├── detect-credentials.sh
-│   └── loop.sh              # /loop recurring executor
+│   └── detect-credentials.sh # optional maintenance helper
 └── .repos/                  # runtime state (clone mode only); in plugin mode uses ${STATSCLAW_CODEX_DATA}
 ```

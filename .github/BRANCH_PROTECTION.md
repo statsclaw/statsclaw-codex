@@ -75,7 +75,7 @@ vMAJOR.MINOR.PATCH[-prerelease]
 
 | Component | When to bump | Examples |
 | --- | --- | --- |
-| **MAJOR** | Breaking changes to `AGENTS.md` / `statsclaw-protocol` skill, agent interface changes, removed skills, changed `scripts/dispatch.sh` CLI contract | `v1.0.0`, `v2.0.0` |
+| **MAJOR** | Breaking changes to `AGENTS.md` / `statsclaw-protocol` skill, agent interface changes, removed skills, changed native dispatch contract | `v1.0.0`, `v2.0.0` |
 | **MINOR** | New agents, new skills, new profiles, new workflows, new slash commands, backward-compatible `AGENTS.md` updates | `v0.2.0`, `v1.3.0` |
 | **PATCH** | Bug fixes, typo fixes, documentation improvements, CI changes, installer fixes | `v0.1.1`, `v1.3.2` |
 | **Pre-release** | Alpha/beta/RC for major releases | `v1.0.0-alpha.1`, `v1.0.0-rc.1` |
@@ -84,16 +84,16 @@ StatsClaw-Codex's version numbers are **independent** of upstream `statsclaw/sta
 
 ### What counts as "breaking"
 
-Since StatsClaw-Codex is consumed by OpenAI Codex CLI (reading `AGENTS.md`, agent definitions, and `scripts/dispatch.sh`), breaking changes include:
+Since StatsClaw-Codex is consumed by OpenAI Codex CLI (reading `AGENTS.md` and the native role definitions), breaking changes include:
 
 - Renaming or removing agent files that `AGENTS.md` references
 - Changing the state machine (adding/removing required states)
 - Changing artifact names (e.g., `spec.md` → `specification.md`)
 - Removing or renaming skills
 - Changing the mandatory execution protocol steps
-- Changing the `scripts/dispatch.sh` CLI contract (positional args, flags, exit codes)
+- Changing the native role names or orchestration contract
 - Removing or renaming slash-command prompts in `prompts/`
-- Changing `install.sh`'s contract (where profiles / prompts / env are installed)
+- Changing where `setup.cmd` installs native agent definitions
 
 Non-breaking additions:
 
@@ -102,7 +102,7 @@ Non-breaking additions:
 - New workflow numbers
 - New slash commands
 - Relaxing constraints
-- New optional flags on `scripts/dispatch.sh`
+- Compatible additions to native role configuration
 
 ---
 

@@ -19,7 +19,7 @@ echo ""
 # 1. Required top-level files
 # ─────────────────────────────────────────────────────
 echo "▶ Checking required top-level files..."
-for f in AGENTS.md README.md CONTRIBUTING.md ROADMAP.md LICENSE .gitignore install.sh uninstall.sh codex-config.example.toml codex-config.reviewer.example.toml scripts/codex-runtime.sh; do
+for f in AGENTS.md README.md CONTRIBUTING.md ROADMAP.md LICENSE .gitignore setup.cmd; do
   if [ -f "$f" ]; then
     info "$f exists"
   else
@@ -207,31 +207,14 @@ done
 echo ""
 
 # ─────────────────────────────────────────────────────
-# 13. Codex-specific: dispatch & wrapper scripts exist and are executable
+# 13. Native Agent definitions
 # ─────────────────────────────────────────────────────
-echo "▶ Checking Codex wrapper scripts..."
-EXPECTED_SCRIPTS="dispatch.sh worktree.sh detect-credentials.sh loop.sh"
-for s in $EXPECTED_SCRIPTS; do
-  if [ -f "scripts/$s" ]; then
-    if [ -x "scripts/$s" ]; then
-      info "scripts/$s exists and is executable"
-    else
-      warn "scripts/$s exists but is not executable (chmod +x)"
-    fi
+echo "▶ Checking native agent files..."
+for role in $EXPECTED_AGENTS; do
+  if [ -f "agents/native/${role}.toml" ]; then
+    info "agents/native/${role}.toml"
   else
-    error "Missing wrapper script: scripts/$s"
-  fi
-done
-
-for s in install.sh uninstall.sh; do
-  if [ -f "$s" ]; then
-    if [ -x "$s" ]; then
-      info "$s exists and is executable"
-    else
-      warn "$s exists but is not executable (chmod +x)"
-    fi
-  else
-    error "Missing script: $s"
+    error "Missing native agent: agents/native/${role}.toml"
   fi
 done
 echo ""
@@ -281,26 +264,6 @@ PY
 else
   error "Missing .codex-plugin/plugin.json"
 fi
-
-# No repo-scoped .agents/plugins/marketplace.json — this is a single-plugin
-# repo, so there is no valid relative plugin path from the repo root. The
-# user-scoped marketplace at ~/.agents/plugins/marketplace.json is written by
-# install.sh instead.
-echo ""
-
-# ─────────────────────────────────────────────────────
-# 15. Codex-specific: role profile names
-# ─────────────────────────────────────────────────────
-echo "▶ Checking Codex v2 role profile names..."
-EXPECTED_PROFILES="leader planner builder tester scriber simulator reviewer distiller shipper"
-for p in $EXPECTED_PROFILES; do
-  if grep -q "^profile: statsclaw-${p}-v2[[:space:]]*$" "agents/${p}.md"; then
-    info "statsclaw-${p}-v2 declared"
-  else
-    error "Missing v2 profile name in agents/${p}.md"
-  fi
-done
-echo ""
 
 # ─────────────────────────────────────────────────────
 # Summary

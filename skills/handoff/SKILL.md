@@ -213,9 +213,9 @@ After each teammate returns, leader MUST:
 
 ### After Planner Completes:
 - Verify `spec.md` exists (and `test-spec.md` for code workflows, and `sim-spec.md` for simulation workflows)
-- **Code workflows**: Dispatch builder first (with only `spec.md`). After builder completes and merges back, dispatch tester (with only `test-spec.md`) to validate the merged code.
-- **Simulation + code workflow (11)**: Dispatch builder AND simulator IN PARALLEL in the same message. Give builder only `spec.md`; give simulator only `sim-spec.md`. After both complete and merge back, dispatch tester (with only `test-spec.md`) to validate all merged code.
-- **Simulation-only workflow (12)**: Dispatch simulator first (with only `sim-spec.md`). After simulator completes and merges back, dispatch tester (with only `test-spec.md`). No builder.
+- **Code workflows**: Dispatch builder first (with only `spec.md`). After builder completes and its changes are available in the validation checkout, dispatch tester (with only `test-spec.md`) to validate the merged code.
+- **Simulation + code workflow (11)**: Dispatch builder AND simulator IN PARALLEL in the same message. Give builder only `spec.md`; give simulator only `sim-spec.md`. After both complete and their changes are available in the validation checkout, dispatch tester (with only `test-spec.md`) to validate all merged code.
+- **Simulation-only workflow (12)**: Dispatch simulator first (with only `sim-spec.md`). After simulator completes and its changes are available in the validation checkout, dispatch tester (with only `test-spec.md`). No builder.
 - **Docs-only workflow**: Dispatch scriber with `spec.md` (as implementer). After scriber completes, dispatch reviewer directly.
 
 ### After Tester Completes (Code/Simulation Workflows):
@@ -243,7 +243,7 @@ Three signals, three owners, three responses. They never overlap.
 **Owner**: tester (exclusively). **Status**: `BLOCKED`.
 
 1. Leader reads `audit.md` to identify the failure and routing (builder, planner, or scriber).
-2. **Leader respawns the responsible upstream teammate via `scripts/dispatch.sh` wrapper** with the failure description from `audit.md`.
+2. **Leader respawns the responsible upstream teammate through native dispatch** with the failure description from `audit.md`.
    - **Pipeline isolation**: leader may share the failure description (e.g., "function returns wrong value for input X") but MUST NOT share `test-spec.md` itself.
    - **NO DIRECT FIXES**: Leader MUST NOT use Edit, Write, sed, or any tool to modify target repo files — even for seemingly trivial fixes. Always respawn the teammate. Reason: leader cannot run validation and may introduce new bugs.
 3. After the teammate fix, leader re-dispatches tester to re-validate.
@@ -270,4 +270,4 @@ Three signals, three owners, three responses. They never overlap.
 - **Artifact skipping**: Leader dispatches a teammate without pointing it to required upstream artifacts. The teammate then works from incomplete information.
 - **Direct handoff**: Two teammates communicate without leader mediation (e.g., builder writes instructions for tester inside a code comment). All coordination goes through artifacts and mailbox.
 - **Verdict ignoring**: Leader dispatches the next stage despite a `BLOCK` or `STOP` verdict. This violates the safety protocol.
-- **Premature tester dispatch**: Leader dispatches tester before builder (or simulator) has completed and merged back. Tester would validate pre-change code, producing meaningless results or false BLOCKs.
+- **Premature tester dispatch**: Leader dispatches tester before builder (or simulator) has finished and its changes are available in the validation checkout. Tester would validate pre-change code, producing meaningless results or false BLOCKs.

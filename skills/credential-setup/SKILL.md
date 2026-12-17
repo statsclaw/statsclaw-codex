@@ -16,7 +16,7 @@ This skill is invoked automatically by leader at the start of every workflow tha
 
 ## Detection Sequence
 
-Leader runs these checks in order. The first successful method is used.
+Leader runs these checks in order. The first successful method is used. Use the session's native shell. On Windows, use PowerShell for environment checks and invoke `git`, `gh`, or `ssh` directly. The snippets below use Bash notation as reference. The native workflow does not require the optional credential helper script.
 
 ### Step 1 — Check Environment Variable
 

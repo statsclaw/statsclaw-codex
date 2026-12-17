@@ -2,7 +2,6 @@
 name: distiller
 description: "Knowledge Extraction & Privacy Scrub — proposes brain contributions"
 runtime: codex
-profile: statsclaw-distiller-v2
 skills:
   - privacy-scrub
 disallowedTools: dispatch
