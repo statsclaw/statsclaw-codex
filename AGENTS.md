@@ -1,6 +1,6 @@
 # StatsClaw-Codex — Agent Teams Framework for OpenAI Codex CLI
 
-**StatsClaw-Codex** is the OpenAI Codex CLI port of [StatsClaw](https://github.com/statsclaw/statsclaw). It implements every capability of the upstream Claude Code plugin — the 9-agent workflow, the three-pipeline (code / test / simulation) isolation model, the brain knowledge system, issue patrol, simulation studies, workspace sync — on top of Codex CLI conventions (`AGENTS.md`, `~/.codex/config.toml`, `~/.codex/prompts/`, `codex exec` sub-invocation).
+**StatsClaw-Codex** is the OpenAI Codex CLI port of [StatsClaw](https://github.com/statsclaw/statsclaw). It implements every capability of the upstream Claude Code plugin — the 9-agent workflow, the three-pipeline (code / test / simulation) isolation model, the brain knowledge system, issue patrol, simulation studies, workspace sync — on top of Codex CLI conventions (`AGENTS.md`, `CODEX_HOME`, role overlays, `codex exec` sub-invocation).
 
 > Codex CLI reads this file automatically on session start. All protocol skills, agent definitions, profiles, and templates referenced below are loaded on demand.
 
@@ -14,56 +14,35 @@ StatsClaw on Claude Code relies on the `Agent` tool for sub-agent dispatch, `Ask
 
 | StatsClaw-on-Claude | StatsClaw-on-Codex |
 | --- | --- |
-| `Agent` tool (dispatch teammate) | `scripts/dispatch.sh <role> <run_dir> [--worktree]` (wraps `codex exec --profile <role>`) |
-| `isolation: "worktree"` frontmatter | `scripts/dispatch.sh --worktree` creates a `git worktree` and merges back after the child session commits |
+| `Agent` tool (dispatch teammate) | `scripts/dispatch.sh <role> <run_dir> [--worktree]` in legacy mode, or native `spawn_agent` with `agent_type="statsclaw-<role>"` |
+| `isolation: "worktree"` frontmatter | Legacy dispatch creates and merges Git worktrees. Native dispatch uses the execution environment already available to the Leader. |
 | `AskUserQuestion` | Leader prints a numbered-options question in markdown and pauses the session — the user replies in the next turn |
 | `Skill` tool (invoke skill) | Reference the skill's SKILL.md path in the prompt; the model loads it via file read |
 | `ExitPlanMode` | Not required — Codex does not have plan mode; leader prints the plan and proceeds on user approval |
-| Plugin-mode `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` (set by `install.sh`) |
+| Plugin-mode `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` (set by `setup.cmd start-native` or `setup.cmd start`) |
 | Plugin-mode `${CLAUDE_PLUGIN_DATA}` | `${STATSCLAW_CODEX_DATA}` (defaults to `~/.codex/data/statsclaw/`) |
-| `~/.claude/settings.json` `agent: leader` | `~/.codex/config.toml` `[profiles.statsclaw-leader]` |
-| Claude Code slash commands | `~/.codex/prompts/<name>.md` — invoked with `/<name>` |
+| `~/.claude/settings.json` `agent: leader` | `$CODEX_HOME/statsclaw-leader-v2.config.toml` |
+| Claude Code slash commands | Plugin skills invoked with `$<name>` after explicit enablement |
 
-**Dispatch wrapper** (`scripts/dispatch.sh`) is the single primitive by which the leader spawns any specialist teammate. It:
+**Native mode** is selected by `setup.cmd start-native`. The Leader is the interactive root thread. Spawn a named `statsclaw-<role>` subagent per assignment. Use `fork_turns="none"` when exposed by the tool, or `fork_context=false` with the V1 tool. Supply the framework path, role inputs, writable paths, and expected artifacts. Wait for real results before applying the workflow gates. The Reviewer returns its full review in its final message, and the Leader saves it as `review.md`.
 
-1. Reads the teammate's frontmatter (`model`, `isolation`, `disallowedTools`) from `agents/<role>.md`.
+Native subagents inherit the parent sandbox. The Reviewer follows read-only instructions, and pipeline rules separate the inputs the Leader sends. Native dispatch shares filesystem access and has no automatic worktree creation, merge-back or cleanup. Follow the [isolation skill](skills/isolation/SKILL.md) when a task requires stronger guarantees.
+
+**Legacy mode** uses `scripts/dispatch.sh`. The wrapper:
+
+1. Reads `profile` and `isolation` from `agents/<role>.md`. The selected profile overlay or an explicit `--model` supplies any role-specific model.
 2. If `isolation: worktree`, creates a git worktree at `${STATSCLAW_CODEX_DATA}/worktrees/<role>-<request-id>/` and `cd`s into it.
-3. Invokes `codex exec --profile <role>-profile --full-auto --cd <path> "<prompt>"` with the agent file as the effective `AGENTS.md`.
-4. On success, if the teammate was in a worktree, fast-forwards the worktree commit(s) back onto the target branch and removes the worktree.
+3. Invokes `codex exec` with the selected profile, absolute `--cd`, and the role sandbox. The prompt is passed through stdin and references the agent instructions. Reviewer returns its Markdown through the CLI's final-message output while its session stays read-only.
+4. For a worktree, verifies the writer commit and integrates it into the original target branch under a repository-level lock. When parallel writers have diverged, the dispatcher can create a merge commit. It removes the worktree only after confirming integration and checking for uncommitted files. Failed worktrees and dispatch logs stay available for recovery.
 5. Returns the teammate's final artifact path(s) to the leader.
 
-Leader uses this wrapper exactly where the upstream Claude Code protocol says "dispatch via `Agent` tool". Every gate, every precondition, every must-not-rule from the upstream protocol applies unchanged.
+Use the selected dispatch mode wherever a workflow or skill calls for a teammate. In native mode, interpret `dispatch.sh` examples in older skills as legacy examples and apply the native dispatch rules above. The workflow gates and role responsibilities apply in both modes.
 
 ---
 
 ## Installation
 
-StatsClaw-Codex is distributed as a standalone Codex project plugin — no marketplace is required. Two install modes are supported:
-
-### Global install (recommended)
-
-```bash
-git clone https://github.com/statsclaw/statsclaw-codex ~/.codex/plugins/statsclaw
-bash ~/.codex/plugins/statsclaw/install.sh
-```
-
-`install.sh` performs the following:
-
-- Appends a `@` import of this `AGENTS.md` into `~/.codex/AGENTS.md` so every Codex session inherits the protocol.
-- Symlinks `prompts/*.md` into `~/.codex/prompts/` so `/contribute`, `/loop`, `/ship-it`, `/review`, `/patrol`, `/simulate`, `/brain` become available as slash commands.
-- Writes `~/.codex/config.toml` entries under `[profiles.statsclaw-*]` for each agent (one profile per teammate), unless entries already exist.
-- Exports `STATSCLAW_CODEX_ROOT` and `STATSCLAW_CODEX_DATA` in `~/.codex/env.sh`.
-- Creates `${STATSCLAW_CODEX_DATA}/` (default `~/.codex/data/statsclaw/`) for workspace/brain clones.
-
-### Per-project install
-
-Drop this directory into a project and add a minimal `AGENTS.md` in the project root:
-
-```markdown
-@./statsclaw-codex/AGENTS.md
-```
-
-This opts the project into StatsClaw workflow without touching global Codex configuration.
+On Windows, run the checkout's `setup.cmd start-native` from the target project. It installs the native roles into `CODEX_HOME/agents` and starts Leader. `setup.cmd native` installs the roles without starting a session. For legacy Bash mode, use `setup.cmd` to configure the role overlays and `setup.cmd start` to launch. See the [README](README.md).
 
 ---
 

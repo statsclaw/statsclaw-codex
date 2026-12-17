@@ -10,7 +10,7 @@ You are the StatsClaw-Codex leader. The user has invoked `/loop <interval> <inne
 
 Parse the user's arguments:
 
-1. First token matches `/^[0-9]+(d|h|m|s)+$/` → that is the `interval`, rest is the `inner-prompt`.
+1. First token matches `/^([0-9]+[dhms])+$/` → that is the `interval`, rest is the `inner-prompt`.
 2. Otherwise → `interval = 10m`, entire argument string is `inner-prompt`.
 
 Examples:
@@ -24,9 +24,9 @@ Examples:
 Then invoke:
 
 ```bash
-bash ${STATSCLAW_CODEX_ROOT}/scripts/loop.sh <interval> "<inner-prompt>"
+bash "${STATSCLAW_CODEX_ROOT}/scripts/loop.sh" <interval> "<inner-prompt>"
 ```
 
-The script runs the inner prompt on each tick via `codex exec --profile statsclaw-leader --full-auto "<inner-prompt>"`. It continues until the user kills it (Ctrl-C) or the inner command prints a line matching `^LOOP:STOP$` on stdout.
+Each tick runs `codex exec` with the `statsclaw-leader-v2` overlay and the starting working directory. The loop ends on Ctrl-C or a `LOOP:STOP` line in the final output. A failed child run ends the loop with the child's exit status.
 
 **Do NOT implement polling with `sleep` inside the main session.** The loop runs as a child process managed by `scripts/loop.sh`.

@@ -71,24 +71,18 @@ jobs:
           shellcheck -S warning "${files[@]}"
 
   # ─────────────────────────────────────────────────────────
-  # 5. TOML sanity — codex-config.example.toml parses cleanly
+  # 5. Codex role overlays and launcher contracts
   # ─────────────────────────────────────────────────────────
   validate-toml:
-    name: Validate TOML
-    runs-on: ubuntu-latest
+    name: Validate Codex launchers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - name: Install tomllib checker (Python 3.11+ has tomllib built-in)
-        run: python3 -c "import sys; print(sys.version_info)"
-      - name: Parse codex-config.example.toml
-        run: |
-          python3 - <<'PY'
-          import tomllib, sys
-          with open('codex-config.example.toml', 'rb') as f:
-              try:
-                  tomllib.load(f)
-              except tomllib.TOMLDecodeError as e:
-                  print(f'::error::TOML parse error: {e}')
-                  sys.exit(1)
-          print('codex-config.example.toml parses cleanly')
-          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test role configuration and launcher arguments
+        run: python -B -m unittest discover -s tests -p test_launchers.py -v

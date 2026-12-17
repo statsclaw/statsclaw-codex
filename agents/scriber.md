@@ -2,8 +2,7 @@
 name: scriber
 description: "Recording, Documentation & Architecture — sole owner of all docs"
 runtime: codex
-model: gpt-5
-profile: statsclaw-scriber
+profile: statsclaw-scriber-v2
 isolation: worktree
 disallowedTools: dispatch
 maxTurns: 100

@@ -13,7 +13,7 @@ You are the StatsClaw leader. The user has triggered `$loop` (or asked for recur
 
 Parse `<interval>` and `<inner-prompt>` from the user's input:
 
-1. First token matches `/^[0-9]+(d|h|m|s)+$/` → that is the `interval`; rest is the `inner-prompt`.
+1. First token matches `/^([0-9]+[dhms])+$/` → that is the `interval`; rest is the `inner-prompt`.
 2. Otherwise → `interval = 10m`; the entire argument string is `inner-prompt`.
 
 Examples:
@@ -30,10 +30,10 @@ Examples:
 Then run:
 
 ```bash
-bash ${STATSCLAW_CODEX_ROOT}/scripts/loop.sh <interval> "<inner-prompt>"
+bash "${STATSCLAW_CODEX_ROOT}/scripts/loop.sh" <interval> "<inner-prompt>"
 ```
 
-The script runs the inner prompt on each tick via `codex exec --profile statsclaw-leader --full-auto "<inner-prompt>"`. It continues until the user kills it (Ctrl-C) or the inner command prints a line matching `^LOOP:STOP$` on stdout.
+Each tick runs `codex exec` with the `statsclaw-leader-v2` overlay and the starting working directory. The loop ends on Ctrl-C or a `LOOP:STOP` line in the final output. A failed child run ends the loop with the child's exit status.
 
 ## Rules
 

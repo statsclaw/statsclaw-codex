@@ -8,6 +8,12 @@ This protocol governs how teammates are isolated from each other in the two-pipe
 
 ---
 
+## Native dispatch
+
+Pass each role only its permitted input paths and start a fresh conversation. This separates the messages sent to Planner, Builder, Simulator and Tester. Native Codex subagents inherit the Leader's filesystem permissions. Reviewer follows read-only instructions, and Leader saves the returned review. These are workflow rules and do not establish a separate filesystem boundary.
+
+When a workflow requires writer worktrees, confirm that separate worktrees are provided and identify who can integrate their changes. Native dispatch creates, merges and cleans up no worktrees. Raise HOLD if required worktree or permission guarantees are unavailable. The legacy steps below apply to `scripts/dispatch.sh`.
+
 ## Pipeline Isolation (Information-Level)
 
 The two-pipeline architecture enforces strict information barriers between the code pipeline and the test pipeline:
@@ -103,7 +109,7 @@ Leader is responsible for ensuring non-overlapping surfaces before dispatch. If 
 
 ### Critical: Writing teammates MUST commit before completing
 
-**The dispatch.sh wrapper only merges back committed changes.** If a writing teammate (builder, simulator, scriber) leaves uncommitted changes in the worktree, those changes are **permanently lost** when the worktree is cleaned up. There is no recovery.
+**Legacy merge-back requires a valid commit.** If a writing teammate returns with uncommitted files or no valid commit, the wrapper retains its worktree and logs for recovery.
 
 Every writing teammate's agent definition includes a mandatory "Before Completing" step that requires:
 1. `git add <files>` — stage all created/modified files

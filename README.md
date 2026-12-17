@@ -2,15 +2,15 @@
 
 **The OpenAI Codex CLI port of [StatsClaw](https://github.com/statsclaw/statsclaw).**
 
-StatsClaw-Codex implements the full StatsClaw agent-teams framework — the 9 specialist agents, the three-pipeline (code / test / simulation) adversarial-verification architecture, issue patrol, simulation studies, workspace sync, and the shared-brain knowledge system — on top of OpenAI Codex CLI primitives (`AGENTS.md`, `~/.codex/config.toml`, `~/.codex/prompts/`, `codex exec`).
+StatsClaw-Codex implements the full StatsClaw agent-teams framework — the 9 specialist agents, the three-pipeline (code / test / simulation) adversarial-verification architecture, issue patrol, simulation studies, workspace sync, and the shared-brain knowledge system — on top of OpenAI Codex CLI primitives (`AGENTS.md`, `CODEX_HOME`, role overlays, `codex exec`).
 
-> **Scope.** This repository is a port, not a fork of the upstream. The upstream protocol, the brain repos (`statsclaw/brain`, `statsclaw/brain-seedbank`), and the example packages (`example-fect`, `example-probit`, etc.) are **shared** across the Claude Code and Codex versions — a contribution from a Codex user benefits Claude Code users and vice-versa.
+> **Windows 11 + Codex CLI 0.177.4** · [下载、配置与使用](#windows-quick-start) · [课题组 Fork](https://github.com/ZhouPeng12138/statsclaw-codex)
 
 ---
 
 ## What is StatsClaw?
 
-StatsClaw orchestrates a team of **9 specialized AI agents**, each operating under strict information isolation:
+StatsClaw defines **9 specialized AI agents** with separate responsibilities and input specifications.
 
 | Agent | Role |
 |:------|:-----|
@@ -24,7 +24,7 @@ StatsClaw orchestrates a team of **9 specialized AI agents**, each operating und
 | **Reviewer** | Cross-checks all pipelines, audits tolerance integrity, issues ship/no-ship verdict |
 | **Shipper** | Commits, pushes, opens PRs, handles package distribution |
 
-Code, test, and simulation pipelines are fully isolated — they never see each other's specs. If all pipelines converge independently, confidence in correctness is high. This is **adversarial verification by design**.
+The protocol assigns a different specification to each of the code, test and simulation pipelines. On Windows, keep the input folders separate. The sandbox tested here restricts writes but does not guarantee that agents cannot read other folders.
 
 See the [upstream README](https://github.com/statsclaw/statsclaw#readme) for the full protocol description — the design is identical.
 
@@ -35,11 +35,11 @@ See the [upstream README](https://github.com/statsclaw/statsclaw#readme) for the
 | Upstream (Claude Code) | This port (Codex CLI) |
 | --- | --- |
 | `CLAUDE.md` | `AGENTS.md` |
-| `Agent` tool for dispatch | `scripts/dispatch.sh <role>` wrapping `codex exec --profile <role>` |
-| `isolation: "worktree"` frontmatter | `scripts/dispatch.sh --worktree` (automatic `git worktree add` + merge-back) |
+| `Agent` tool for dispatch | Native `spawn_agent` with `statsclaw-<role>`, or `scripts/dispatch.sh` in legacy mode |
+| `isolation: "worktree"` frontmatter | Legacy dispatch creates and merges Git worktrees. Native mode uses the workspace supplied to the session. |
 | `AskUserQuestion` tool | Leader prints a numbered-options markdown question and yields the turn |
 | `Skill` tool | File-reference load of `skills/<name>/SKILL.md` |
-| `~/.claude/settings.json` | `~/.codex/config.toml` `[profiles.statsclaw-*]` |
+| `~/.claude/settings.json` | `$CODEX_HOME/statsclaw-<role>-v2.config.toml` role overlays |
 | Claude Code slash commands | Codex skills under `skills/<name>/SKILL.md`, invoked with `$<name>` or natural language (Codex does not expose `~/.codex/prompts/` as user slash commands) |
 | `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` |
 | `${CLAUDE_PLUGIN_DATA}` | `${STATSCLAW_CODEX_DATA}` (default `~/.codex/data/statsclaw/`) |
@@ -48,69 +48,61 @@ Everything else — gates, preconditions, state transitions, must-not rules, the
 
 ---
 
-## Install
+## Windows quick start
 
-### Prerequisites
+### 1. 下载
 
-- **Codex CLI** (OpenAI) — [install guide](https://github.com/openai/codex)
-- **Git** with either `gh`, a SSH key, `$GITHUB_TOKEN`, or a credential helper
-- **Your target language toolchain** (R, Python, Julia, Stata, TypeScript, Go, Rust, C, C++)
+在 [课题组仓库](https://github.com/ZhouPeng12138/statsclaw-codex) 选择包含 `setup.cmd` 的版本，点击 **Code → Download ZIP**，解压整个目录。保留该目录，以下示例假设目录为 `D:\Tools\statsclaw-codex`。也可以在兼容分支发布后通过 Git 获取。
 
-### One-liner (recommended)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/statsclaw/statsclaw-codex/main/install-remote.sh | bash
+```bat
+git clone --branch fix/codex-0.177.4-compat https://github.com/ZhouPeng12138/statsclaw-codex.git D:\Tools\statsclaw-codex
 ```
 
-Then:
+需要 Windows 原生 Codex CLI 0.177.4（`codex.exe`）。原生调度不依赖 Git Bash。使用旧版调度时需要带 Bash 的 Git for Windows，计量任务所需的软件按任务准备。
 
-```bash
-codex                  # open a NEW terminal first so the env loads
-/plugins               # inside Codex: browse the marketplace
-install statsclaw      # install the plugin
+### 2. 配置
+
+在解压目录中打开 CMD 或 PowerShell。如果需要独立环境，先在当前窗口指定 `CODEX_HOME`，否则使用默认路径 `%USERPROFILE%\.codex`。CMD 示例为 `set "CODEX_HOME=D:\MyCodex"`，PowerShell 示例为 `$env:CODEX_HOME = 'D:\MyCodex'`。登录、配置和运行时请使用同一目录。
+
+下一步的 `start-native` 会在启动前自动配置角色。如果只想先配置，可从框架目录运行 `.\setup.cmd native`。
+
+原生配置在 `$CODEX_HOME/agents` 下补齐九个 `statsclaw-<role>.toml`，角色继续读取框架中的 Markdown 指令和 Skills。同名文件内容不同时，脚本会提示并保留现有文件，然后退出。请勿复制登录文件。
+
+**首次使用 Codex 或切换到新目录时**，先在同一窗口运行 `codex`，按 Codex 提示完成登录和 Windows 沙箱初始化，然后退出。可用 `codex login status` 确认登录。若启动时出现 `Ignoring --add-dir`，请检查当前环境是否允许工作区写入。脚本不会代替用户修改沙箱设置。
+
+此入口不修改基础 `config.toml`、全局 `AGENTS.md`、系统 PATH 或插件市场。Windows 配置只需 `setup.cmd`，请跳过上游旧版的 `install.sh`、`install-remote.sh` 和 `uninstall.sh`。
+
+### 3. 使用原生模式
+
+进入要处理的本地 Git 项目。涉及写入角色时，请使用已有初始提交的项目，并先保存好自己的工作。以下示例中的两个路径按实际情况替换。
+
+**CMD**
+
+```bat
+cd /d D:\Research\my-project
+"D:\Tools\statsclaw-codex\setup.cmd" start-native
 ```
 
-That's it. From now on, every Codex session has StatsClaw available. Trigger any workflow with a `$skill-name` mention or natural language:
+**PowerShell**
 
-```
-$patrol xuyiqing/fect
-$simulate finite-sample properties of this estimator
-$ship-it
-$review
-$contribute
-$brain on
-$loop 30m $patrol fect
+```powershell
+Set-Location D:\Research\my-project
+& 'D:\Tools\statsclaw-codex\setup.cmd' start-native
 ```
 
-Natural language also works — Codex matches each skill's `description`, so `"patrol open issues on xuyiqing/fect"` auto-triggers `$patrol`.
+`start-native` 在当前项目中启动 Leader，并设置框架和数据路径。Leader 使用 Codex 自带的 `spawn_agent` 调用角色。已在 Windows 11 和 Codex CLI 0.177.4 上通过一次独立的原生 Probit 工作流验收。六个角色完成了规划、并行实现与模拟、测试、文档和审核。五项单元测试通过，两轮 Monte Carlo 每轮完成 200 次估计且零失败，Reviewer 最终判定为 `PASS`。
 
-### What the one-liner does, end to end
+在会话中可以这样交代任务。
 
-1. Clones `statsclaw/statsclaw-codex` into `~/.codex/plugins/statsclaw` (or pulls if already there).
-2. Runs `install.sh` which:
-   - Writes `STATSCLAW_CODEX_ROOT` / `STATSCLAW_CODEX_DATA` / `PATH` into `~/.codex/env.sh`.
-   - Imports the protocol into `~/.codex/AGENTS.md` (so every Codex session inherits it).
-   - Merges `[profiles.statsclaw-*]` blocks into `~/.codex/config.toml`, preserving your existing settings.
-   - Registers a user-scoped Codex marketplace at `~/.agents/plugins/marketplace.json` that points at this checkout as a local plugin source. `/plugins` inside Codex will list StatsClaw there.
-   - Hooks `source ~/.codex/env.sh` into `~/.bashrc` and/or `~/.zshrc`, so new terminals auto-load the env.
-   - Creates the runtime data dir `~/.codex/data/statsclaw/`.
+> 用 Python 实现含截距和二元解释变量的 Probit 模型。用固定种子做 200 次模拟，运行独立测试，编写说明并审核。只在本地工作，不推送、不发布。
 
-The installer and its hook are **idempotent** — re-running never duplicates lines.
+> **原生模式的权限与隔离**　子 Agent 继承主会话的文件权限。独立对话隔离的是历史和任务输入，文件访问仍由共享沙箱控制。Reviewer 依照角色指令保持只读，其沙箱没有单独的强制只读权限。原生模式不会自动创建、合并或清理 Git 工作树。
 
-### Two-step install (if you don't like `curl | bash`)
+### 旧版 Bash 模式
 
-```bash
-git clone https://github.com/statsclaw/statsclaw-codex ~/.codex/plugins/statsclaw
-bash ~/.codex/plugins/statsclaw/install.sh
-```
+原有 `setup.cmd` 配置旧版 Profile，`setup.cmd start` 启动旧版 Leader。此模式保留原有角色沙箱和工作树调度器。当前 Windows `unelevated` 沙箱内可能无法启动 Git Bash，参见 [工作树验证报告](WORKTREE_TEST_REPORT.md) 和 [原始 Probit 实测](PROBIT_WORKFLOW_TEST.md)。
 
-### Skip the shell-rc hook
-
-```bash
-bash ~/.codex/plugins/statsclaw/install.sh --no-shell-hook
-# or for the remote installer:
-STATSCLAW_NO_SHELL_HOOK=1 curl -fsSL https://raw.githubusercontent.com/statsclaw/statsclaw-codex/main/install-remote.sh | bash
-```
+下方插件技能快捷方式需要另行启用相应插件。
 
 ### User-facing skills (`$skill-name`)
 
@@ -125,23 +117,6 @@ STATSCLAW_NO_SHELL_HOOK=1 curl -fsSL https://raw.githubusercontent.com/statsclaw
 | `$loop` | Run any of the above on a recurring interval |
 
 All other skills in `skills/` are internal protocol files — they are loaded by the leader but cannot be triggered by user input (their descriptions are prefixed `[Internal protocol — leader-only …]`).
-
-### Per-project install
-
-Drop this repo into your project and add a minimal `AGENTS.md` at the project root:
-
-```markdown
-@./statsclaw-codex/AGENTS.md
-```
-
-This opts the project into StatsClaw workflow without touching global Codex config.
-
-### Uninstall
-
-```bash
-bash ~/.codex/plugins/statsclaw/uninstall.sh          # remove integration, keep data
-bash ~/.codex/plugins/statsclaw/uninstall.sh --purge  # also delete runtime data
-```
 
 ---
 
@@ -223,7 +198,7 @@ See `AGENTS.md` and `skills/statsclaw-protocol/SKILL.md` for the full catalog of
 
 ## Runtime layout
 
-Nothing is created in your project directory in global-install mode. All runtime state lives under `${STATSCLAW_CODEX_DATA}/` (default `~/.codex/data/statsclaw/`):
+The native launcher prepares `workspace` under `${STATSCLAW_CODEX_DATA}`. The legacy launcher also prepares `worktrees`. Other entries below depend on the workflow.
 
 ```text
 ~/.codex/data/statsclaw/

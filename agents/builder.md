@@ -2,8 +2,7 @@
 name: builder
 description: "Code Pipeline — implements source code from spec.md"
 runtime: codex
-model: gpt-5
-profile: statsclaw-builder
+profile: statsclaw-builder-v2
 isolation: worktree
 disallowedTools: dispatch
 maxTurns: 100

@@ -2,8 +2,7 @@
 name: reviewer
 description: "Pipeline Convergence & Quality Gate — cross-compares all pipelines"
 runtime: codex
-model: gpt-5
-profile: statsclaw-reviewer
+profile: statsclaw-reviewer-v2
 disallowedTools: dispatch, apply_patch
 maxTurns: 80
 ---
@@ -68,8 +67,8 @@ Reviewer is uniquely positioned to see both sides. Its primary value is detectin
 
 ## Allowed Writes
 
-- Run directory: `review.md` (primary output)
-- Run directory: `mailbox.md` (append-only)
+- Return the complete `review.md` as the final Markdown message. The dispatcher saves it after a successful run.
+- Include blockers and routing in the review so the Leader can relay them. The Reviewer session keeps the filesystem read-only.
 
 ---
 

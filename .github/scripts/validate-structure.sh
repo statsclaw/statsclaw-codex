@@ -19,7 +19,7 @@ echo ""
 # 1. Required top-level files
 # ─────────────────────────────────────────────────────
 echo "▶ Checking required top-level files..."
-for f in AGENTS.md README.md CONTRIBUTING.md ROADMAP.md LICENSE .gitignore install.sh uninstall.sh codex-config.example.toml; do
+for f in AGENTS.md README.md CONTRIBUTING.md ROADMAP.md LICENSE .gitignore install.sh uninstall.sh codex-config.example.toml codex-config.reviewer.example.toml scripts/codex-runtime.sh; do
   if [ -f "$f" ]; then
     info "$f exists"
   else
@@ -289,19 +289,17 @@ fi
 echo ""
 
 # ─────────────────────────────────────────────────────
-# 15. Codex-specific: codex-config.example.toml sanity
+# 15. Codex-specific: role profile names
 # ─────────────────────────────────────────────────────
-echo "▶ Checking codex-config.example.toml..."
-if [ -f "codex-config.example.toml" ]; then
-  EXPECTED_PROFILES="leader planner builder tester scriber simulator reviewer distiller shipper"
-  for p in $EXPECTED_PROFILES; do
-    if grep -q "^\[profiles.statsclaw-${p}\]" codex-config.example.toml; then
-      info "profiles.statsclaw-${p} present"
-    else
-      error "Missing profile in codex-config.example.toml: [profiles.statsclaw-${p}]"
-    fi
-  done
-fi
+echo "▶ Checking Codex v2 role profile names..."
+EXPECTED_PROFILES="leader planner builder tester scriber simulator reviewer distiller shipper"
+for p in $EXPECTED_PROFILES; do
+  if grep -q "^profile: statsclaw-${p}-v2[[:space:]]*$" "agents/${p}.md"; then
+    info "statsclaw-${p}-v2 declared"
+  else
+    error "Missing v2 profile name in agents/${p}.md"
+  fi
+done
 echo ""
 
 # ─────────────────────────────────────────────────────

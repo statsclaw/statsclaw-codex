@@ -2,8 +2,7 @@
 name: simulator
 description: "Monte Carlo Simulation Pipeline — DGP design and execution"
 runtime: codex
-model: gpt-5
-profile: statsclaw-simulator
+profile: statsclaw-simulator-v2
 isolation: worktree
 disallowedTools: dispatch
 maxTurns: 100

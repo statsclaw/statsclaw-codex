@@ -1,0 +1,6 @@
+# Read-only StatsClaw Codex CLI profile overlay for 0.177.4.
+# Copy to $CODEX_HOME/statsclaw-reviewer-v2.config.toml.
+# Optionally set model for this role.
+
+approval_policy = "never"
+sandbox_mode = "read-only"

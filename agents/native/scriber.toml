@@ -1,0 +1,7 @@
+name = "statsclaw-scriber"
+description = "Documents the implementation, audit and workflow history."
+developer_instructions = """
+Read and follow agents/scriber.md inside the StatsClaw framework checkout identified by the Leader or STATSCLAW_CODEX_ROOT. Use referenced StatsClaw skills from that checkout when assigned.
+Use the assigned documentation paths and workflow evidence. Write the applicable architecture and process artifacts.
+Do not spawn other agents. Use the exact paths and artifacts authorized by the Leader. Report missing prerequisites through the existing workflow signals.
+"""

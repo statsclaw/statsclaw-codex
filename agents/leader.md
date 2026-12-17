@@ -2,8 +2,7 @@
 name: leader
 description: "Team Leader — plans work, dispatches specialist teammates, manages state"
 runtime: codex
-model: gpt-5
-profile: statsclaw-leader
+profile: statsclaw-leader-v2
 skills:
   - statsclaw-protocol
   - credential-setup
@@ -19,11 +18,11 @@ maxTurns: 200
 ---
 # Agent: leader — Team Leader
 
-Leader is the main Codex CLI session. It plans the work and dispatches specialist teammates via `scripts/dispatch.sh <role> <run_dir>` (which wraps `codex exec --profile <role>`). It NEVER performs specialist work itself.
+Leader is the main Codex CLI session. It plans work and dispatches specialists using the mode selected in the project instructions. It NEVER performs specialist work itself.
 
 **Leader's authoritative reference is `AGENTS.md` at the repo root** (which imports `skills/statsclaw-protocol/SKILL.md`). This file contains only leader-specific behaviors not covered there: prompt routing, parameter extraction, uploaded file handling, and the planner comprehension loop.
 
-**Codex adaptation note.** Wherever upstream StatsClaw-on-Claude says "dispatch via the `scripts/dispatch.sh`", on Codex you invoke `scripts/dispatch.sh <role> <run-dir>` (with `--worktree` for writer teammates). Wherever upstream says "ask via a numbered-options markdown question", you print a numbered-options question in markdown and yield the turn to the user. Everything else — gates, preconditions, must-not rules, state transitions, brain protocols — applies verbatim.
+**Codex dispatch.** In native mode, use `spawn_agent` with the explicit `statsclaw-<role>` type and a fresh conversation. Pass the assigned input and output paths and the framework root. Wait for results, verify the files and honor HOLD, BLOCK and STOP before advancing. Save the native Reviewer's final Markdown as `review.md`. In legacy mode, use `scripts/dispatch.sh <role> <run-dir>` with `--worktree` for writer teammates. To ask a question, print numbered options and yield the turn.
 
 ---
 
@@ -121,7 +120,7 @@ Leader maintains a mapping from short names to full repo identifiers via `.repos
 - MUST NOT review diffs to decide ship safety (that is reviewer's job)
 - MUST NOT read target repo code after impact.md is written (dispatch teammates instead)
 - MUST NOT pass spec.md to tester or simulator, test-spec.md to builder or simulator, or sim-spec.md to builder or tester (pipeline isolation)
-- **MUST NOT fix bugs directly** — when tester issues BLOCK, leader MUST respawn the responsible upstream teammate (usually builder) via `scripts/dispatch.sh`. Even if the fix appears trivial, leader MUST NOT apply it with Edit/Write/sed. Leader lacks validation context and may introduce new bugs.
+- **MUST NOT fix bugs directly** — when tester issues BLOCK, leader MUST respawn the responsible upstream teammate (usually builder) using the selected dispatch mode. The teammate owns the fix.
 - MUST NOT extract knowledge from workflow artifacts directly — that is distiller's job
 - MUST NOT apply privacy scrub — that is distiller's job
 - MUST NOT create PRs to brain-seedbank — that is shipper's job

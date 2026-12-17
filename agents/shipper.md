@@ -2,8 +2,7 @@
 name: shipper
 description: "Git and GitHub Operations — commits, pushes, PRs, issue comments"
 runtime: codex
-model: gpt-5
-profile: statsclaw-shipper
+profile: statsclaw-shipper-v2
 disallowedTools: dispatch
 maxTurns: 80
 ---
