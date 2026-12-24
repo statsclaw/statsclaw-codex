@@ -5,7 +5,7 @@
 # Behaviour (idempotent — safe to re-run):
 #   1. Writes STATSCLAW_CODEX_ROOT + STATSCLAW_CODEX_DATA + PATH into ~/.codex/env.sh
 #   2. Adds `@<root>/AGENTS.md` import to ~/.codex/AGENTS.md
-#   3. Merges [profiles.statsclaw-*] blocks from codex-config.example.toml into ~/.codex/config.toml
+#   3. Creates missing StatsClaw role files in CODEX_HOME
 #   4. Creates ${STATSCLAW_CODEX_DATA}/ runtime dir
 #   5. Installs a user-scoped marketplace JSON at ~/.agents/plugins/marketplace.json
 #      so `codex /plugins` can discover and install the statsclaw plugin.
@@ -80,20 +80,9 @@ else
   echo "[2/6] StatsClaw-Codex import already present in $GLOBAL_AGENTS"
 fi
 
-# 3. config.toml profiles ------------------------------------------------
-CONFIG="$CODEX_HOME/config.toml"
-EXAMPLE="$ROOT/codex-config.example.toml"
-touch "$CONFIG"
-if ! grep -q '\[profiles\.statsclaw-leader\]' "$CONFIG"; then
-  {
-    echo ""
-    echo "# --- StatsClaw-Codex profiles (added by install.sh) ---"
-    sed -n '/^# ==== StatsClaw-Codex profiles/,$p' "$EXAMPLE"
-  } >> "$CONFIG"
-  echo "[3/6] appended StatsClaw-Codex profiles to $CONFIG"
-else
-  echo "[3/6] StatsClaw-Codex profiles already present in $CONFIG — leaving untouched"
-fi
+# 3. Named profile files
+python3 "$ROOT/scripts/codex_profiles.py" install "$CODEX_HOME"
+echo "[3/6] installed StatsClaw profile defaults in $CODEX_HOME"
 
 # 4. runtime dir ---------------------------------------------------------
 echo "[4/6] runtime data dir ready at $DATA"

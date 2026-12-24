@@ -33,7 +33,7 @@ Then run:
 bash ${STATSCLAW_CODEX_ROOT}/scripts/loop.sh <interval> "<inner-prompt>"
 ```
 
-The script runs the inner prompt on each tick via `codex exec --profile statsclaw-leader --full-auto "<inner-prompt>"`. It continues until the user kills it (Ctrl-C) or the inner command prints a line matching `^LOOP:STOP$` on stdout.
+The script runs the inner prompt on each tick via `codex exec --profile statsclaw-leader "<inner-prompt>"`. It continues until the user kills it (Ctrl-C) or the inner command prints a line matching `^LOOP:STOP$` on stdout.
 
 ## Rules
 

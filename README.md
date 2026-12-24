@@ -39,7 +39,7 @@ See the [upstream README](https://github.com/statsclaw/statsclaw#readme) for the
 | `isolation: "worktree"` frontmatter | `scripts/dispatch.sh --worktree` (automatic `git worktree add` + merge-back) |
 | `AskUserQuestion` tool | Leader prints a numbered-options markdown question and yields the turn |
 | `Skill` tool | File-reference load of `skills/<name>/SKILL.md` |
-| `~/.claude/settings.json` | `~/.codex/config.toml` `[profiles.statsclaw-*]` |
+| `~/.claude/settings.json` | `~/.codex/statsclaw-*.config.toml` |
 | Claude Code slash commands | Codex skills under `skills/<name>/SKILL.md`, invoked with `$<name>` or natural language (Codex does not expose `~/.codex/prompts/` as user slash commands) |
 | `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` |
 | `${CLAUDE_PLUGIN_DATA}` | `${STATSCLAW_CODEX_DATA}` (default `~/.codex/data/statsclaw/`) |
@@ -52,7 +52,8 @@ Everything else — gates, preconditions, state transitions, must-not rules, the
 
 ### Prerequisites
 
-- **Codex CLI** (OpenAI) — [install guide](https://github.com/openai/codex)
+- **Codex CLI** with [file-based profiles](https://developers.openai.com/codex/config-advanced/#profiles) and `codex exec --approve-for-me` (tested with 0.180.0)
+- **Python 3.8+** for the installer and uninstaller
 - **Git** with either `gh`, a SSH key, `$GITHUB_TOKEN`, or a credential helper
 - **Your target language toolchain** (R, Python, Julia, Stata, TypeScript, Go, Rust, C, C++)
 
@@ -90,12 +91,27 @@ Natural language also works — Codex matches each skill's `description`, so `"p
 2. Runs `install.sh` which:
    - Writes `STATSCLAW_CODEX_ROOT` / `STATSCLAW_CODEX_DATA` / `PATH` into `~/.codex/env.sh`.
    - Imports the protocol into `~/.codex/AGENTS.md` (so every Codex session inherits it).
-   - Merges `[profiles.statsclaw-*]` blocks into `~/.codex/config.toml`, preserving your existing settings.
+   - Creates missing `~/.codex/statsclaw-<role>.config.toml` files, preserving existing files.
    - Registers a user-scoped Codex marketplace at `~/.agents/plugins/marketplace.json` that points at this checkout as a local plugin source. `/plugins` inside Codex will list StatsClaw there.
    - Hooks `source ~/.codex/env.sh` into `~/.bashrc` and/or `~/.zshrc`, so new terminals auto-load the env.
    - Creates the runtime data dir `~/.codex/data/statsclaw/`.
 
 The installer and its hook are **idempotent** — re-running never duplicates lines.
+
+### Upgrading from legacy profiles
+
+Run `bash install.sh` again after updating the checkout. It backs up
+`config.toml` before removing the original installer block. It leaves
+existing role files alone. If you customized a legacy table such as
+`[profiles.statsclaw-builder]`, move its settings without the table header
+into `~/.codex/statsclaw-builder.config.toml`. Remove the old table and any
+matching top-level `profile` selector, then rerun the installer.
+
+The builder, scriber and simulator use `--approve-for-me` in worktrees
+so Codex can review Git operations under the workspace sandbox. An explicit
+`--profile` override keeps its own approval settings. The default reviewer
+remains read-only. If a commit is blocked, the dispatcher returns exit code
+5 and prints the path to the retained worktree.
 
 ### Two-step install (if you don't like `curl | bash`)
 

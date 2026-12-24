@@ -1,13 +1,8 @@
-# Example Codex CLI configuration for StatsClaw-Codex.
+# Template for StatsClaw role files. Do not append this to config.toml.
+# install.sh extracts the keys under each [profiles.statsclaw-<role>] into
+# $CODEX_HOME/statsclaw-<role>.config.toml without the table header.
+# The original banner and defaults below identify unmodified legacy installs.
 #
-# This file is NOT copied verbatim. `install.sh` appends the
-# `[profiles.statsclaw-*]` blocks below (everything after the banner) into
-# the user's existing `~/.codex/config.toml`, preserving their other settings.
-#
-# If you prefer to configure manually, copy the sections you want into
-# `~/.codex/config.toml`.
-#
-# ============================================================================
 # ==== StatsClaw-Codex profiles  (merged by install.sh — everything below) ===
 # ============================================================================
 #
