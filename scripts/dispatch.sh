@@ -41,7 +41,7 @@ TASK=""
 TARGET_REPO=""
 PROFILE_OVERRIDE=""
 
-die() { echo "dispatch: $*" >&2; exit "${2:-2}"; }
+die() { echo "dispatch: $1" >&2; exit "${2:-2}"; }
 
 usage() {
   sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
@@ -67,6 +67,7 @@ done
 AGENT_FILE="$ROOT/agents/${ROLE}.md"
 [[ -f "$AGENT_FILE" ]] || die "agent definition not found: $AGENT_FILE" 3
 [[ -d "$RUN_DIR" ]]    || die "run directory does not exist: $RUN_DIR" 2
+RUN_DIR="$(cd "$RUN_DIR" && pwd -P)"
 
 # --- Parse frontmatter (model, profile, isolation) -------------------------
 get_front() {
@@ -138,8 +139,8 @@ $(if [[ $USE_WORKTREE -eq 1 ]]; then
 cat <<EOF2
 - **WORKTREE ISOLATION**: You are running inside a git worktree at ${WORKTREE_PATH}.
   You MUST \`git add\` and \`git commit\` all your changes within this worktree
-  BEFORE returning. If you do not commit, your changes will be permanently
-  discarded when the worktree is cleaned up. Do NOT push — only commit locally.
+  BEFORE returning. If blocked, report the failure so the leader can recover
+  the uncommitted files. Do NOT push — only commit locally.
 EOF2
 fi)
 EOF
@@ -148,15 +149,30 @@ EOF
 # --- Invoke Codex ----------------------------------------------------------
 echo "dispatch: role=$ROLE profile=$CODEX_PROFILE isolation=$([[ $USE_WORKTREE -eq 1 ]] && echo worktree || echo none)" >&2
 
-codex exec \
-  --profile "$CODEX_PROFILE" \
-  --full-auto \
-  --cd "$WORK_CWD" \
+# Keep the reviewer's read-only sandbox. Stock worktree writers need
+# approval review for Git metadata protected by workspace-write.
+args=(exec --profile "$CODEX_PROFILE" --cd "$WORK_CWD")
+if [[ "$CODEX_PROFILE" != statsclaw-reviewer ]]; then
+  args+=(--add-dir "$RUN_DIR")
+fi
+if [[ $USE_WORKTREE -eq 1 && -z "$PROFILE_OVERRIDE" ]]; then
+  case "$CODEX_PROFILE" in
+    statsclaw-builder|statsclaw-scriber|statsclaw-simulator) args+=(--approve-for-me) ;;
+  esac
+fi
+
+codex "${args[@]}" \
   "$PROMPT" \
   || { EC=$?; die "codex exec failed (exit $EC)" 4; }
 
 # --- Worktree merge-back ---------------------------------------------------
 if [[ $USE_WORKTREE -eq 1 ]]; then
+  # A successful CLI exit may still report a blocked commit. Keep the
+  # branch and the worktree for recovery, including untracked files.
+  changes="$(git -C "$WORKTREE_PATH" status --porcelain --untracked-files=all)" \
+    || die "cannot check worktree at $WORKTREE_PATH" 5
+  [[ -z "$changes" ]] || die "uncommitted changes in $WORKTREE_PATH; leaving worktree in place" 5
+
   # Confirm the teammate committed something.
   BRANCH="statsclaw/${ROLE}/${REQUEST_ID}"
   if ! git -C "$TARGET_REPO" rev-parse --verify "$BRANCH" >/dev/null 2>&1; then
@@ -166,7 +182,7 @@ if [[ $USE_WORKTREE -eq 1 ]]; then
   COMMITS_AHEAD="$(git -C "$TARGET_REPO" rev-list --count "$ORIGINAL_BRANCH..$BRANCH")"
   if [[ "$COMMITS_AHEAD" == "0" ]]; then
     echo "dispatch: WARNING — teammate committed no new changes in worktree" >&2
-    git -C "$TARGET_REPO" worktree remove --force "$WORKTREE_PATH" || true
+    git -C "$TARGET_REPO" worktree remove "$WORKTREE_PATH" || die "cannot remove $WORKTREE_PATH" 5
     git -C "$TARGET_REPO" branch -D "$BRANCH" 2>/dev/null || true
     exit 0
   fi
@@ -175,7 +191,7 @@ if [[ $USE_WORKTREE -eq 1 ]]; then
   git -C "$TARGET_REPO" merge --ff-only "$BRANCH" \
     || die "fast-forward merge-back failed (non-ff); leaving worktree in place" 5
 
-  git -C "$TARGET_REPO" worktree remove --force "$WORKTREE_PATH" || true
+  git -C "$TARGET_REPO" worktree remove "$WORKTREE_PATH" || die "cannot remove $WORKTREE_PATH" 5
   git -C "$TARGET_REPO" branch -D "$BRANCH" 2>/dev/null || true
   echo "dispatch: merged $COMMITS_AHEAD commit(s) from worktree back onto $ORIGINAL_BRANCH" >&2
 fi

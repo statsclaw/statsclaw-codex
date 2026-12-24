@@ -56,18 +56,9 @@ if [[ -d "$CODEX_HOME/prompts" ]]; then
   echo "[3/6] removed $legacy_removed legacy prompt symlink(s) from $CODEX_HOME/prompts/"
 fi
 
-# 4. config.toml profiles
-CONFIG="$CODEX_HOME/config.toml"
-if [[ -f "$CONFIG" ]]; then
-  python3 - <<PY || true
-import re, pathlib
-p = pathlib.Path("$CONFIG")
-s = p.read_text()
-s2 = re.sub(r'\n*# --- StatsClaw-Codex profiles[\s\S]*', '\n', s)
-p.write_text(s2)
-PY
-  echo "[4/6] stripped StatsClaw-Codex profiles from $CONFIG"
-fi
+# 4. Named profile files
+python3 "$ROOT/scripts/codex_profiles.py" uninstall "$CODEX_HOME"
+echo "[4/6] uninstalled StatsClaw profile defaults in $CODEX_HOME"
 
 # 5. marketplace.json
 if [[ -f "$AGENTS_MARKETPLACE" ]]; then

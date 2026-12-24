@@ -21,14 +21,14 @@ StatsClaw on Claude Code relies on the `Agent` tool for sub-agent dispatch, `Ask
 | `ExitPlanMode` | Not required — Codex does not have plan mode; leader prints the plan and proceeds on user approval |
 | Plugin-mode `${CLAUDE_PLUGIN_ROOT}` | `${STATSCLAW_CODEX_ROOT}` (set by `install.sh`) |
 | Plugin-mode `${CLAUDE_PLUGIN_DATA}` | `${STATSCLAW_CODEX_DATA}` (defaults to `~/.codex/data/statsclaw/`) |
-| `~/.claude/settings.json` `agent: leader` | `~/.codex/config.toml` `[profiles.statsclaw-leader]` |
+| `~/.claude/settings.json` `agent: leader` | `~/.codex/statsclaw-leader.config.toml` |
 | Claude Code slash commands | `~/.codex/prompts/<name>.md` — invoked with `/<name>` |
 
 **Dispatch wrapper** (`scripts/dispatch.sh`) is the single primitive by which the leader spawns any specialist teammate. It:
 
 1. Reads the teammate's frontmatter (`model`, `isolation`, `disallowedTools`) from `agents/<role>.md`.
 2. If `isolation: worktree`, creates a git worktree at `${STATSCLAW_CODEX_DATA}/worktrees/<role>-<request-id>/` and `cd`s into it.
-3. Invokes `codex exec --profile <role>-profile --full-auto --cd <path> "<prompt>"` with the agent file as the effective `AGENTS.md`.
+3. Invokes `codex exec --profile <role>-profile --cd <path> "<prompt>"` with the agent file as the effective `AGENTS.md`.
 4. On success, if the teammate was in a worktree, fast-forwards the worktree commit(s) back onto the target branch and removes the worktree.
 5. Returns the teammate's final artifact path(s) to the leader.
 
@@ -51,7 +51,7 @@ bash ~/.codex/plugins/statsclaw/install.sh
 
 - Appends a `@` import of this `AGENTS.md` into `~/.codex/AGENTS.md` so every Codex session inherits the protocol.
 - Symlinks `prompts/*.md` into `~/.codex/prompts/` so `/contribute`, `/loop`, `/ship-it`, `/review`, `/patrol`, `/simulate`, `/brain` become available as slash commands.
-- Writes `~/.codex/config.toml` entries under `[profiles.statsclaw-*]` for each agent (one profile per teammate), unless entries already exist.
+- Creates missing `~/.codex/statsclaw-<role>.config.toml` files and preserves custom settings.
 - Exports `STATSCLAW_CODEX_ROOT` and `STATSCLAW_CODEX_DATA` in `~/.codex/env.sh`.
 - Creates `${STATSCLAW_CODEX_DATA}/` (default `~/.codex/data/statsclaw/`) for workspace/brain clones.
 

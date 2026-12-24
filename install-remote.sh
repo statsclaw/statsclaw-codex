@@ -11,7 +11,7 @@
 #   2. Runs install.sh which:
 #        - writes STATSCLAW_CODEX_* env + PATH into ~/.codex/env.sh
 #        - imports AGENTS.md into ~/.codex/AGENTS.md
-#        - merges [profiles.statsclaw-*] into ~/.codex/config.toml
+#        - creates missing ~/.codex/statsclaw-<role>.config.toml files
 #        - creates runtime data dir
 #        - registers the plugin in ~/.agents/plugins/marketplace.json
 #        - hooks `source ~/.codex/env.sh` into ~/.bashrc / ~/.zshrc

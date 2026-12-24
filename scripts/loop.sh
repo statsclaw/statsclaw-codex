@@ -15,7 +15,7 @@
 #   scripts/loop.sh 30m "patrol fect issues on cfe"
 #
 # Each iteration invokes:
-#   codex exec --profile statsclaw-leader --full-auto "<inner-prompt>"
+#   codex exec --profile statsclaw-leader "<inner-prompt>"
 #
 # Iterations continue until the script is killed (Ctrl-C, SIGTERM) or the
 # inner command emits an explicit STOP marker on stdout.
@@ -51,7 +51,7 @@ trap 'echo "loop: stopped"; exit 0' INT TERM
 while :; do
   TS="$(date -u +%FT%TZ)"
   echo "loop: tick @ ${TS}"
-  if codex exec --profile statsclaw-leader --full-auto "$INNER" | tee /tmp/statsclaw-loop-last.log; then
+  if codex exec --profile statsclaw-leader "$INNER" | tee /tmp/statsclaw-loop-last.log; then
     if grep -q '^LOOP:STOP$' /tmp/statsclaw-loop-last.log 2>/dev/null; then
       echo "loop: inner emitted STOP marker — exiting"
       exit 0
